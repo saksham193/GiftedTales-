@@ -1,16 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { DemoGiftScreen } from "@/components/gift/demo-gift-screen";
-import { getDemoGiftBySlug } from "@/data/demo-gifts";
+import { GiftExperience } from "@/components/gift/gift-experience";
+import { GiftDataError, getPublishedGiftBySlug } from "@/lib/gifts";
 
-export const metadata: Metadata = {
-  title: "Your Special Gift",
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
+export const dynamic = "force-dynamic";
 
 interface GiftPageProps {
   params: Promise<{
@@ -18,13 +12,45 @@ interface GiftPageProps {
   }>;
 }
 
+export async function generateMetadata({
+  params,
+}: GiftPageProps): Promise<Metadata> {
+  const { slug } = await params;
+
+  try {
+    const gift = await getPublishedGiftBySlug(slug);
+
+    return {
+      title: gift ? `A gift for ${gift.recipient.name}` : "Gift not found",
+      description: "A private GiftStory experience.",
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  } catch (error) {
+    if (error instanceof GiftDataError) {
+      return {
+        title: "Your Special Gift",
+        description: "A private GiftStory experience.",
+        robots: {
+          index: false,
+          follow: false,
+        },
+      };
+    }
+
+    throw error;
+  }
+}
+
 export default async function GiftPage({ params }: GiftPageProps) {
   const { slug } = await params;
-  const gift = getDemoGiftBySlug(slug);
+  const gift = await getPublishedGiftBySlug(slug);
 
   if (!gift) {
     notFound();
   }
 
-  return <DemoGiftScreen gift={gift} />;
+  return <GiftExperience gift={gift} />;
 }

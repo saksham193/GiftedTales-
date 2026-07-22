@@ -32,7 +32,16 @@ export interface GiftSection {
   title: string;
   enabled: boolean;
   order: number;
-  content: Record<string, unknown>;
+  content: GiftSectionContent;
+}
+
+export interface GiftSectionContent {
+  message?: string;
+  body?: string;
+  items?: string[];
+  imageUrls?: string[];
+  captions?: string[];
+  ctaLabel?: string;
 }
 
 export interface GiftConfig {

@@ -7,11 +7,11 @@ import { Gift, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { GiftConfig } from "@/types/gift";
 
-interface DemoGiftScreenProps {
+interface GiftExperienceProps {
   gift: GiftConfig;
 }
 
-export function DemoGiftScreen({ gift }: DemoGiftScreenProps) {
+export function GiftExperience({ gift }: GiftExperienceProps) {
   const [isOpened, setIsOpened] = useState(false);
 
   const enabledSections = useMemo(
@@ -103,7 +103,8 @@ export function DemoGiftScreen({ gift }: DemoGiftScreenProps) {
               className="mt-8 rounded-full px-8"
             >
               <Sparkles className="mr-2 h-4 w-4" />
-              Open your surprise
+              {gift.sections.find((section) => section.type === "opening")
+                ?.content.ctaLabel ?? "Open your surprise"}
             </Button>
           </motion.section>
         ) : (
