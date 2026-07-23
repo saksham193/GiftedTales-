@@ -2,7 +2,7 @@
 
 ## Current Milestone
 
-Milestone 3.6: Premium Dark Gift Experience and Product Theme.
+Milestone 4.1 + 4.2 — Creator Authentication, Ownership and RLS.
 
 ## Architecture
 
@@ -26,6 +26,12 @@ Milestone 3.6: Premium Dark Gift Experience and Product Theme.
 - Do not store private gift content in browser storage. Store only progress identifiers such as the current section ID and completed section IDs.
 - Do not render user-provided HTML or use `dangerouslySetInnerHTML`.
 - Do not add public database write policies or weaken existing RLS for journey features.
+- Protected server code must call `auth.getUser()` for authorization.
+- Proxy is not the sole authorization layer.
+- All creator-written gifts require `owner_id`.
+- Never weaken RLS for convenience.
+- Do not add a service-role key to browser code.
+- Do not implement persistent drafts yet.
 
 ## Local Configuration
 

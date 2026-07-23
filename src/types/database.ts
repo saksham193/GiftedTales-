@@ -49,6 +49,7 @@ export type Database = {
         Row: {
           id: string;
           template_id: string | null;
+          owner_id: string | null;
           slug: string;
           occasion: "birthday" | "friendship" | "anniversary";
           recipient_name: string;
@@ -56,16 +57,20 @@ export type Database = {
           sender_name: string;
           status: "draft" | "published" | "archived";
           pin_hash: string | null;
+          pin_required: boolean;
+          builder_version: number;
           theme_config: Json;
           activation_at: string | null;
           expires_at: string | null;
           published_at: string | null;
+          last_saved_at: string | null;
           created_at: string;
           updated_at: string;
         };
         Insert: {
           id?: string;
           template_id?: string | null;
+          owner_id?: string | null;
           slug: string;
           occasion: "birthday" | "friendship" | "anniversary";
           recipient_name: string;
@@ -73,16 +78,20 @@ export type Database = {
           sender_name: string;
           status?: "draft" | "published" | "archived";
           pin_hash?: string | null;
+          pin_required?: boolean;
+          builder_version?: number;
           theme_config?: Json;
           activation_at?: string | null;
           expires_at?: string | null;
           published_at?: string | null;
+          last_saved_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           id?: string;
           template_id?: string | null;
+          owner_id?: string | null;
           slug?: string;
           occasion?: "birthday" | "friendship" | "anniversary";
           recipient_name?: string;
@@ -90,14 +99,23 @@ export type Database = {
           sender_name?: string;
           status?: "draft" | "published" | "archived";
           pin_hash?: string | null;
+          pin_required?: boolean;
+          builder_version?: number;
           theme_config?: Json;
           activation_at?: string | null;
           expires_at?: string | null;
           published_at?: string | null;
+          last_saved_at?: string | null;
           created_at?: string;
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "gifts_owner_id_fkey";
+            columns: ["owner_id"];
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "gifts_template_id_fkey";
             columns: ["template_id"];
