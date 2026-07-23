@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import type { CSSProperties, ChangeEvent, ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
   Check,
+  Loader2,
   Plus,
+  RotateCcw,
   Upload,
   X,
 } from "lucide-react";
@@ -21,6 +24,7 @@ import {
   type MemoryLayoutId,
   type ThemeId,
   type WrapId,
+  type WishDraft,
   audioOptions,
   builderSteps,
   cakeOptions,
@@ -40,9 +44,134 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  finalizeMediaUploadAction,
+  removeGiftMediaAction,
+  requestMediaUploadAction,
+  saveGiftDraftAction,
+} from "@/lib/gifts/draft-actions";
+import type {
+  DraftMediaReference,
+} from "@/lib/gifts/draft-schema";
+import { createClient as createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 type DraftPatch = Partial<BuilderDraft>;
+type SaveStatus = "idle" | "saving" | "saved" | "failed";
+type UploadStatus =
+  | "idle"
+  | "validating"
+  | "uploading"
+  | "finalizing"
+  | "saving"
+  | "success"
+  | "error";
+
+type UploadState = {
+  status: UploadStatus;
+  error: string | null;
+};
+
+type MediaTarget =
+  | {
+      kind: "memory-image";
+      clientKey: string;
+      oldMedia?: DraftMediaReference;
+      applyPreview: (objectUrl: string | undefined) => void;
+      applyMedia: (media: DraftMediaReference) => void;
+    }
+  | {
+      kind: "puzzle-image" | "surprise-image" | "custom-audio";
+      clientKey: string;
+      oldMedia?: DraftMediaReference;
+      applyPreview?: (objectUrl: string | undefined) => void;
+      applyMedia: (media: DraftMediaReference) => void;
+    };
+
+const uploadBusyStatuses: UploadStatus[] = [
+  "validating",
+  "uploading",
+  "finalizing",
+  "saving",
+];
+
+const uploadImageTypes = ["image/jpeg", "image/png", "image/webp"];
+const uploadAudioTypes = [
+  "audio/mpeg",
+  "audio/wav",
+  "audio/ogg",
+  "audio/mp4",
+  "audio/webm",
+];
+const maxImageBytes = 8 * 1024 * 1024;
+const maxAudioBytes = 15 * 1024 * 1024;
+
+function cloneDraft(draft: BuilderDraft) {
+  return structuredClone(draft) as BuilderDraft;
+}
+
+function mediaForSave(media: DraftMediaReference | undefined) {
+  if (!media) {
+    return undefined;
+  }
+
+  return {
+    id: media.id,
+    kind: media.kind,
+    storagePath: media.storagePath,
+    originalFilename: media.originalFilename,
+    mimeType: media.mimeType,
+    sizeBytes: media.sizeBytes,
+  } satisfies DraftMediaReference;
+}
+
+function draftForSave(draft: BuilderDraft) {
+  const clean = normalizeDraft(draft);
+
+  clean.createStatus = undefined;
+  clean.customAudioMedia = mediaForSave(clean.customAudioMedia);
+  clean.puzzleMedia = mediaForSave(clean.puzzleMedia);
+  clean.surpriseMedia = mediaForSave(clean.surpriseMedia);
+  clean.puzzlePreviewUrl = undefined;
+  clean.surprisePreviewUrl = undefined;
+  clean.memories = clean.memories.map((memory) => ({
+    ...memory,
+    previewUrl: undefined,
+    media: mediaForSave(memory.media),
+  }));
+
+  return clean;
+}
+
+function mediaPreview(media: DraftMediaReference | undefined) {
+  return media?.signedUrl;
+}
+
+function isStableWish(wish: WishDraft): wish is Exclude<WishDraft, string> {
+  return typeof wish !== "string";
+}
+
+function normalizeWishes(wishes: WishDraft[]) {
+  return wishes.map((wish, index) =>
+    isStableWish(wish)
+      ? wish
+      : {
+          id: `wish-${index + 1}`,
+          text: wish,
+        },
+  );
+}
+
+function normalizeDraft(draft: BuilderDraft) {
+  return {
+    ...cloneDraft(draft),
+    wishes: normalizeWishes(draft.wishes),
+  };
+}
+
+export function getMemoryPreviewSource(memory: MemoryDraft) {
+  return memory.previewUrl || mediaPreview(memory.media) || memory.imageUrl;
+}
 
 function isObjectUrl(value?: string) {
   return Boolean(value?.startsWith("blob:"));
@@ -55,13 +184,73 @@ function revokeObjectUrl(value: string | undefined, knownUrls: Set<string>) {
   }
 }
 
+function uploadKeyFor(target: Pick<MediaTarget, "kind" | "clientKey">) {
+  return `${target.kind}:${target.clientKey}`;
+}
+
+function isUploadBusy(uploadState: UploadState | undefined) {
+  return uploadState ? uploadBusyStatuses.includes(uploadState.status) : false;
+}
+
+function uploadLabel(state: UploadState | undefined, fallback: string) {
+  switch (state?.status) {
+    case "validating":
+      return "Checking...";
+    case "uploading":
+      return "Uploading...";
+    case "finalizing":
+      return "Finalizing...";
+    case "saving":
+      return "Saving...";
+    case "success":
+      return "Uploaded";
+    case "error":
+    case "idle":
+    default:
+      return fallback;
+  }
+}
+
+function validateClientUpload(file: File, kind: MediaTarget["kind"]) {
+  const isImage =
+    kind === "memory-image" ||
+    kind === "puzzle-image" ||
+    kind === "surprise-image";
+  const allowedTypes = isImage ? uploadImageTypes : uploadAudioTypes;
+  const maxBytes = isImage ? maxImageBytes : maxAudioBytes;
+
+  if (!allowedTypes.includes(file.type)) {
+    return isImage
+      ? "Upload a JPEG, PNG or WebP image."
+      : "Upload an MP3, WAV, OGG, M4A or WebM audio file.";
+  }
+
+  if (file.size > maxBytes) {
+    return isImage
+      ? "Images must be 8 MB or smaller."
+      : "Audio files must be 15 MB or smaller.";
+  }
+
+  return null;
+}
+
+function toSafeUploadMessage(error: unknown) {
+  if (error instanceof Error) {
+    if (error.message && !/https?:\/\//i.test(error.message)) {
+      return error.message;
+    }
+  }
+
+  return "The upload failed. Please try again.";
+}
+
 function mergeMemory(
   memory: MemoryDraft,
   patch: Partial<MemoryDraft>,
   knownUrls: Set<string>,
 ) {
-  if (patch.previewUrl && patch.previewUrl !== memory.previewUrl) {
-    if (isObjectUrl(patch.previewUrl)) {
+  if ("previewUrl" in patch && patch.previewUrl !== memory.previewUrl) {
+    if (patch.previewUrl && isObjectUrl(patch.previewUrl)) {
       knownUrls.add(patch.previewUrl);
     }
 
@@ -71,14 +260,73 @@ function mergeMemory(
   return { ...memory, ...patch };
 }
 
-export function JourneyBuilder() {
-  const [draft, setDraft] = useState<BuilderDraft>(initialBuilderDraft);
-  const [stepIndex, setStepIndex] = useState(0);
+export function JourneyBuilder({
+  initialDraft = initialBuilderDraft,
+  initialDraftId,
+  initialSavedAt,
+  initialDraftStep = 0,
+}: {
+  initialDraft?: BuilderDraft;
+  initialDraftId?: string;
+  initialSavedAt?: string | null;
+  initialDraftStep?: number;
+}) {
+  const router = useRouter();
+  const [draft, setDraft] = useState<BuilderDraft>(() =>
+    normalizeDraft(initialDraft),
+  );
+  const [stepIndex, setStepIndex] = useState(initialDraftStep);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>(
+    initialSavedAt ? "saved" : "idle",
+  );
+  const [saveMessage, setSaveMessage] = useState(
+    initialSavedAt ? "Saved" : "Not saved yet",
+  );
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(
+    initialSavedAt ?? null,
+  );
+  const [uploadStates, setUploadStates] = useState<Record<string, UploadState>>(
+    {},
+  );
+  const saveInFlightRef = useRef(false);
+  const saveQueuedRef = useRef(false);
+  const mountedRef = useRef(false);
+  const latestDraftRef = useRef(draft);
+  const latestStepRef = useRef(stepIndex);
+  const giftIdRef = useRef<string | null>(initialDraftId ?? null);
   const objectUrlsRef = useRef(new Set<string>());
+  const nextLocalIdRef = useRef(1);
+  const uploadRetryRef = useRef(new Map<string, () => void>());
+  const activeUploadKeysRef = useRef(new Set<string>());
   const step = builderSteps[stepIndex];
   const stepNumber = stepIndex + 1;
   const percent = Math.round((stepNumber / builderSteps.length) * 100);
   const canSkip = stepIndex >= 4 && stepIndex < builderSteps.length - 1;
+
+  function createUniqueId(prefix: string, existingIds: string[]) {
+    const existing = new Set(existingIds);
+    let id = `${prefix}-${nextLocalIdRef.current}`;
+
+    while (existing.has(id)) {
+      nextLocalIdRef.current += 1;
+      id = `${prefix}-${nextLocalIdRef.current}`;
+    }
+
+    nextLocalIdRef.current += 1;
+
+    return id;
+  }
+
+  function setUploadState(key: string, state: UploadState) {
+    setUploadStates((current) => ({
+      ...current,
+      [key]: state,
+    }));
+  }
+
+  function retryUpload(key: string) {
+    uploadRetryRef.current.get(key)?.();
+  }
 
   function updateDraft(patch: DraftPatch) {
     setDraft((current) => ({
@@ -105,7 +353,10 @@ export function JourneyBuilder() {
       memories: [
         ...current.memories,
         {
-          id: `memory-${current.memories.length + 1}-${Date.now()}`,
+          id: createUniqueId(
+            "memory",
+            current.memories.map((memory) => memory.id),
+          ),
           caption: "A tiny perfect moment ✨",
           imageUrl: "/images/placeholders/memory-1.svg",
         },
@@ -141,12 +392,38 @@ export function JourneyBuilder() {
     };
   }, []);
 
-  function updateWish(index: number, value: string) {
+  useEffect(() => {
+    latestDraftRef.current = draft;
+  }, [draft]);
+
+  useEffect(() => {
+    latestStepRef.current = stepIndex;
+  }, [stepIndex]);
+
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+
+    setSaveStatus((current) => (current === "saving" ? current : "idle"));
+    setSaveMessage("Unsaved changes");
+
+    const timeout = window.setTimeout(() => {
+      void saveDraft({ quiet: true });
+    }, 1200);
+
+    return () => window.clearTimeout(timeout);
+  // The save queue reads the latest draft and step from refs to avoid stale autosaves.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, stepIndex]);
+
+  function updateWish(wishId: string, value: string) {
     setDraft((current) => ({
       ...current,
       createStatus: undefined,
-      wishes: current.wishes.map((wish, wishIndex) =>
-        wishIndex === index ? value : wish,
+      wishes: normalizeWishes(current.wishes).map((wish) =>
+        wish.id === wishId ? { ...wish, text: value } : wish,
       ),
     }));
   }
@@ -155,25 +432,36 @@ export function JourneyBuilder() {
     setDraft((current) => ({
       ...current,
       createStatus: undefined,
-      wishes: [...current.wishes, "A new little wish ✨"],
+      wishes: [
+        ...normalizeWishes(current.wishes),
+        {
+          id: createUniqueId(
+            "wish",
+            normalizeWishes(current.wishes).map((wish) => wish.id),
+          ),
+          text: "A new little wish",
+        },
+      ],
     }));
   }
 
-  function removeWish(index: number) {
+  function removeWish(wishId: string) {
     setDraft((current) => ({
       ...current,
       createStatus: undefined,
       wishes:
         current.wishes.length > 1
-          ? current.wishes.filter((_, wishIndex) => wishIndex !== index)
+          ? normalizeWishes(current.wishes).filter((wish) => wish.id !== wishId)
           : current.wishes,
     }));
   }
 
   function moveStep(delta: -1 | 1) {
-    setStepIndex((current) =>
-      Math.min(Math.max(current + delta, 0), builderSteps.length - 1),
-    );
+    setStepIndex((current) => {
+      const next = Math.min(Math.max(current + delta, 0), builderSteps.length - 1);
+      latestStepRef.current = next;
+      return next;
+    });
   }
 
   function goToNextStep() {
@@ -184,15 +472,194 @@ export function JourneyBuilder() {
     moveStep(-1);
   }
 
-  function createDraft() {
-    setDraft((current) => ({
-      ...current,
-      createStatus:
-        "Draft is ready for backend save wiring. Preview uses the current values.",
-    }));
+  async function saveDraft(options?: { finalStep?: boolean; quiet?: boolean }) {
+    if (saveInFlightRef.current) {
+      saveQueuedRef.current = true;
+      return;
+    }
+
+    saveInFlightRef.current = true;
+
+    if (!options?.quiet) {
+      setSaveStatus("saving");
+      setSaveMessage("Saving draft...");
+    }
+
+    try {
+      const currentGiftId = giftIdRef.current;
+      const result = await saveGiftDraftAction({
+        giftId: currentGiftId,
+        draftStep: latestStepRef.current,
+        draft: draftForSave(latestDraftRef.current),
+      });
+
+      if (result.ok) {
+        giftIdRef.current = result.giftId;
+        setLastSavedAt(result.savedAt);
+        setSaveStatus("saved");
+        setSaveMessage(
+          options?.finalStep
+            ? "Draft saved. Publishing and public links arrive in Milestone 4.6."
+            : "Saved",
+        );
+
+        if (!currentGiftId) {
+          router.replace(`/admin/gifts/${result.giftId}/edit`);
+        }
+      } else {
+        setSaveStatus("failed");
+        setSaveMessage(result.message);
+      }
+    } catch {
+      setSaveStatus("failed");
+      setSaveMessage("We could not save this draft. Please try again.");
+    } finally {
+      saveInFlightRef.current = false;
+    }
+
+    if (saveQueuedRef.current) {
+      saveQueuedRef.current = false;
+      void saveDraft({ quiet: true });
+    }
   }
 
-  const stepContent = useMemo(() => {
+  async function uploadMedia(file: File, target: MediaTarget) {
+    const uploadKey = uploadKeyFor(target);
+    let objectUrl: string | undefined;
+
+    uploadRetryRef.current.set(uploadKey, () => {
+      void uploadMedia(file, target);
+    });
+
+    setUploadState(uploadKey, { status: "validating", error: null });
+    setSaveStatus("saving");
+    setSaveMessage("Preparing upload...");
+    activeUploadKeysRef.current.add(uploadKey);
+
+    try {
+      const validationError = validateClientUpload(file, target.kind);
+
+      if (validationError) {
+        throw new Error(validationError);
+      }
+
+      objectUrl = URL.createObjectURL(file);
+      objectUrlsRef.current.add(objectUrl);
+      target.applyPreview?.(objectUrl);
+
+      const previousGiftId = giftIdRef.current;
+      setUploadState(uploadKey, { status: "saving", error: null });
+      setSaveMessage("Saving draft before upload...");
+
+      const requested = await requestMediaUploadAction({
+        giftId: giftIdRef.current,
+        draftStep: latestStepRef.current,
+        draft: draftForSave(latestDraftRef.current),
+        media: {
+          kind: target.kind,
+          clientKey: target.clientKey,
+          fileName: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+          oldMediaId: target.oldMedia?.id,
+        },
+      });
+
+      if (!requested.ok) {
+        throw new Error(requested.message);
+      }
+
+      giftIdRef.current = requested.giftId;
+
+      if (!previousGiftId) {
+        router.replace(`/admin/gifts/${requested.giftId}/edit`);
+      }
+
+      setUploadState(uploadKey, { status: "uploading", error: null });
+      setSaveMessage("Uploading media...");
+      const supabase = createBrowserSupabaseClient();
+      const { error: uploadError } = await supabase.storage
+        .from("gift-media")
+        .upload(requested.media.storagePath, file, {
+          cacheControl: "3600",
+          contentType: file.type,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        throw new Error("The upload failed. Please try again.");
+      }
+
+      setUploadState(uploadKey, { status: "finalizing", error: null });
+      setSaveMessage("Finalizing upload...");
+      const finalized = await finalizeMediaUploadAction({
+        giftId: requested.giftId,
+        draftStep: latestStepRef.current,
+        draft: draftForSave(latestDraftRef.current),
+        media: {
+          id: requested.media.id,
+          kind: target.kind,
+          clientKey: target.clientKey,
+          storagePath: requested.media.storagePath,
+          fileName: file.name,
+          mimeType: file.type,
+          sizeBytes: file.size,
+          oldMediaId: target.oldMedia?.id,
+        },
+      });
+
+      if (!finalized.ok) {
+        throw new Error(finalized.message);
+      }
+
+      target.applyMedia(finalized.media);
+      target.applyPreview?.(undefined);
+      revokeObjectUrl(objectUrl, objectUrlsRef.current);
+      objectUrl = undefined;
+      uploadRetryRef.current.delete(uploadKey);
+      setUploadState(uploadKey, { status: "success", error: null });
+      setSaveStatus("saved");
+      setSaveMessage("Uploaded and saved");
+    } catch (error) {
+      target.applyPreview?.(undefined);
+      revokeObjectUrl(objectUrl, objectUrlsRef.current);
+      objectUrl = undefined;
+      const message = toSafeUploadMessage(error);
+      setUploadState(uploadKey, { status: "error", error: message });
+      setSaveStatus("failed");
+      setSaveMessage(message);
+    } finally {
+      activeUploadKeysRef.current.delete(uploadKey);
+      target.applyPreview?.(undefined);
+      revokeObjectUrl(objectUrl, objectUrlsRef.current);
+    }
+  }
+
+  async function removeMedia(media: DraftMediaReference | undefined, apply: () => void) {
+    if (!giftIdRef.current || !media) {
+      apply();
+      return;
+    }
+
+    setSaveStatus("saving");
+    setSaveMessage("Removing media...");
+    const result = await removeGiftMediaAction({
+      giftId: giftIdRef.current,
+      mediaId: media.id,
+    });
+
+    if (!result.ok) {
+      setSaveStatus("failed");
+      setSaveMessage(result.message);
+      return;
+    }
+
+    apply();
+    setSaveStatus("saved");
+    setSaveMessage("Media removed");
+  }
+
+  const stepContent = (() => {
     switch (step.id) {
       case "recipient":
         return <RecipientStep draft={draft} updateDraft={updateDraft} />;
@@ -205,7 +672,16 @@ export function JourneyBuilder() {
       case "welcome":
         return <WelcomeStep draft={draft} updateDraft={updateDraft} />;
       case "mood":
-        return <MoodStep draft={draft} updateDraft={updateDraft} />;
+        return (
+          <MoodStep
+            draft={draft}
+            updateDraft={updateDraft}
+            uploadMedia={uploadMedia}
+            removeMedia={removeMedia}
+            uploadStates={uploadStates}
+            retryUpload={retryUpload}
+          />
+        );
       case "memories":
         return (
           <MemoriesStep
@@ -214,10 +690,23 @@ export function JourneyBuilder() {
             updateMemory={updateMemory}
             addMemory={addMemory}
             removeMemory={removeMemory}
+            uploadMedia={uploadMedia}
+            removeMedia={removeMedia}
+            uploadStates={uploadStates}
+            retryUpload={retryUpload}
           />
         );
       case "game":
-        return <GameStep draft={draft} updateDraft={updateDraft} />;
+        return (
+          <GameStep
+            draft={draft}
+            updateDraft={updateDraft}
+            uploadMedia={uploadMedia}
+            removeMedia={removeMedia}
+            uploadStates={uploadStates}
+            retryUpload={retryUpload}
+          />
+        );
       case "wishes":
         return (
           <WishesStep
@@ -228,13 +717,22 @@ export function JourneyBuilder() {
           />
         );
       case "surprise":
-        return <SurpriseStep draft={draft} updateDraft={updateDraft} />;
+        return (
+          <SurpriseStep
+            draft={draft}
+            updateDraft={updateDraft}
+            uploadMedia={uploadMedia}
+            removeMedia={removeMedia}
+            uploadStates={uploadStates}
+            retryUpload={retryUpload}
+          />
+        );
       case "letter":
         return <LetterStep draft={draft} updateDraft={updateDraft} />;
       default:
         return null;
     }
-  }, [draft, step.id]);
+  })();
 
   return (
     <main className="min-h-svh overflow-hidden bg-[#050108] text-white lg:grid lg:grid-cols-[minmax(0,60%)_minmax(27rem,40%)]">
@@ -296,9 +794,30 @@ export function JourneyBuilder() {
             )}
           </div>
 
-          <p className="text-center text-xs font-black uppercase tracking-[0.24em] text-[#817589]">
-            Step {stepNumber} of {builderSteps.length}
-          </p>
+          <div className="text-center">
+            <p className="text-xs font-black uppercase tracking-[0.24em] text-[#817589]">
+              Step {stepNumber} of {builderSteps.length}
+            </p>
+            <p
+              role="status"
+              className={cn(
+                "mt-1 text-xs font-bold",
+                saveStatus === "failed"
+                  ? "text-[#ff8fbd]"
+                  : saveStatus === "saved"
+                    ? "text-[#ffe680]"
+                    : "text-[#bdb1c4]",
+              )}
+            >
+              {saveStatus === "saving" ? "Saving..." : saveMessage}
+              {lastSavedAt && saveStatus === "saved"
+                ? ` at ${new Date(lastSavedAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}`
+                : null}
+            </p>
+          </div>
 
           <div className="flex items-center justify-start gap-3 md:justify-end">
             {stepIndex === builderSteps.length - 1 ? (
@@ -306,18 +825,14 @@ export function JourneyBuilder() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() =>
-                    updateDraft({
-                      createStatus: "Live preview is showing the current draft.",
-                    })
-                  }
+                  onClick={() => void saveDraft()}
                   className="h-12 rounded-full border-white/16 bg-white/7 px-7 text-sm font-black text-white hover:bg-white/12"
                 >
-                  Preview
+                  Save Draft
                 </Button>
                 <Button
                   type="button"
-                  onClick={createDraft}
+                  onClick={() => void saveDraft({ finalStep: true })}
                   className="h-12 rounded-full bg-[#ec1983] px-9 text-sm font-black text-white shadow-[0_16px_42px_rgba(236,25,131,0.38)] hover:bg-[#f02c91]"
                 >
                   Create
@@ -325,6 +840,19 @@ export function JourneyBuilder() {
               </>
             ) : (
               <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void saveDraft()}
+                  className="h-12 rounded-full border-white/12 bg-white/7 px-5 text-sm font-black text-[#d9c9dd] hover:bg-white/10 hover:text-white"
+                >
+                  {saveStatus === "failed" ? (
+                    <RotateCcw aria-hidden className="mr-2 h-4 w-4" />
+                  ) : saveStatus === "saving" ? (
+                    <Loader2 aria-hidden className="mr-2 h-4 w-4 animate-spin" />
+                  ) : null}
+                  {saveStatus === "failed" ? "Retry" : "Save Draft"}
+                </Button>
                 {canSkip ? (
                   <Button
                     type="button"
@@ -392,6 +920,24 @@ function RecipientStep({
   draft: BuilderDraft;
   updateDraft: (patch: DraftPatch) => void;
 }) {
+  const birthdayInputRef = useRef<HTMLInputElement>(null);
+
+  function openBirthdayPicker() {
+    const input = birthdayInputRef.current;
+
+    if (!input) {
+      return;
+    }
+
+    if (typeof input.showPicker === "function") {
+      input.showPicker();
+      return;
+    }
+
+    input.focus();
+    input.click();
+  }
+
   return (
     <div className="max-w-[48rem] space-y-6">
       <FieldShell
@@ -414,16 +960,21 @@ function RecipientStep({
         <FieldShell id="birthday-date" label="Date of birthday">
           <div className="relative">
             <Input
+              ref={birthdayInputRef}
               id="birthday-date"
+              type="date"
               value={draft.birthday}
-              placeholder="25-06-2007"
               onChange={(event) => updateDraft({ birthday: event.target.value })}
-              className={cn(inputClassName, "pr-12")}
+              className={cn(inputClassName, "pr-14")}
             />
-            <Calendar
-              aria-hidden
-              className="absolute right-5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#afa1b9]"
-            />
+            <button
+              type="button"
+              aria-label="Open birthday date picker"
+              onClick={openBirthdayPicker}
+              className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#afa1b9] transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6aaa]"
+            >
+              <Calendar aria-hidden className="h-4 w-4" />
+            </button>
           </div>
         </FieldShell>
         <FieldShell id="pin" label="Secret PIN (4 digits)">
@@ -591,10 +1142,23 @@ function WelcomeStep({
 function MoodStep({
   draft,
   updateDraft,
+  uploadMedia,
+  removeMedia,
+  uploadStates,
+  retryUpload,
 }: {
   draft: BuilderDraft;
   updateDraft: (patch: DraftPatch) => void;
+  uploadMedia: (file: File, target: MediaTarget) => Promise<void>;
+  removeMedia: (
+    media: DraftMediaReference | undefined,
+    apply: () => void,
+  ) => Promise<void>;
+  uploadStates: Record<string, UploadState>;
+  retryUpload: (key: string) => void;
 }) {
+  const customAudioUploadKey = "custom-audio:custom-audio";
+
   return (
     <div className="space-y-6">
       <OptionGrid>
@@ -632,8 +1196,31 @@ function MoodStep({
             id="custom-song-upload"
             label="Upload custom song"
             accept="audio/*"
-            onChange={(url) => updateDraft({ customAudioUrl: url })}
+            state={uploadStates[customAudioUploadKey]}
+            onRetry={() => retryUpload(customAudioUploadKey)}
+            onChange={(file) =>
+              uploadMedia(file, {
+                kind: "custom-audio",
+                clientKey: "custom-audio",
+                oldMedia: draft.customAudioMedia,
+                applyMedia: (customAudioMedia) =>
+                  updateDraft({
+                    customAudioMedia,
+                    customAudioUrl: "",
+                  }),
+              })
+            }
           />
+          {draft.customAudioMedia ? (
+            <UploadedMediaNote
+              label={draft.customAudioMedia.originalFilename ?? "Custom audio saved"}
+              onRemove={() =>
+                void removeMedia(draft.customAudioMedia, () =>
+                  updateDraft({ customAudioMedia: undefined }),
+                )
+              }
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -652,12 +1239,23 @@ function MemoriesStep({
   updateMemory,
   addMemory,
   removeMemory,
+  uploadMedia,
+  removeMedia,
+  uploadStates,
+  retryUpload,
 }: {
   draft: BuilderDraft;
   updateDraft: (patch: DraftPatch) => void;
   updateMemory: (id: string, patch: Partial<MemoryDraft>) => void;
   addMemory: () => void;
   removeMemory: (id: string) => void;
+  uploadMedia: (file: File, target: MediaTarget) => Promise<void>;
+  removeMedia: (
+    media: DraftMediaReference | undefined,
+    apply: () => void,
+  ) => Promise<void>;
+  uploadStates: Record<string, UploadState>;
+  retryUpload: (key: string) => void;
 }) {
   return (
     <div className="max-w-[48rem] space-y-6">
@@ -671,8 +1269,7 @@ function MemoriesStep({
         onChange={(memoryLayoutId) => updateDraft({ memoryLayoutId })}
       />
       <p className="max-w-3xl text-sm font-medium leading-6 text-[#8f8299]">
-        Polaroid, Cinema and Scrapbook all use the same memories below. Local
-        uploads update this live preview only until backend save wiring exists.
+        Polaroid, Cinema and Scrapbook all use the same memories below.
       </p>
 
       <div className="space-y-4">
@@ -691,7 +1288,13 @@ function MemoriesStep({
               <IconButton
                 label={`Remove memory ${index + 1}`}
                 disabled={draft.memories.length === 1}
-                onClick={() => removeMemory(memory.id)}
+                onClick={() => {
+                  if (memory.media) {
+                    void removeMedia(memory.media, () => removeMemory(memory.id));
+                  } else {
+                    removeMemory(memory.id);
+                  }
+                }}
               >
                 <X aria-hidden className="h-4 w-4" />
               </IconButton>
@@ -714,7 +1317,10 @@ function MemoriesStep({
                 id={`memory-image-${memory.id}`}
                 value={memory.imageUrl}
                 onChange={(event) =>
-                  updateMemory(memory.id, { imageUrl: event.target.value })
+                  updateMemory(memory.id, {
+                    imageUrl: event.target.value,
+                    media: undefined,
+                  })
                 }
                 className={inputClassName}
               />
@@ -726,7 +1332,7 @@ function MemoriesStep({
                 className="h-18 w-18 shrink-0 rounded-lg border border-white/12 bg-[#160914] bg-cover bg-center"
                 style={{
                   backgroundImage: getPreviewImage(
-                    memory.previewUrl,
+                    getMemoryPreviewSource(memory),
                     memory.imageUrl,
                   ),
                 }}
@@ -735,10 +1341,36 @@ function MemoriesStep({
                 id={`memory-upload-${memory.id}`}
                 label="Upload image"
                 accept="image/*"
-                onChange={(previewUrl) =>
-                  updateMemory(memory.id, { previewUrl })
+                state={uploadStates[`memory-image:${memory.id}`]}
+                onRetry={() => retryUpload(`memory-image:${memory.id}`)}
+                onChange={(file) =>
+                  uploadMedia(file, {
+                    kind: "memory-image",
+                    clientKey: memory.id,
+                    oldMedia: memory.media,
+                    applyPreview: (previewUrl) =>
+                      updateMemory(memory.id, { previewUrl }),
+                    applyMedia: (media) =>
+                      updateMemory(memory.id, {
+                        media,
+                        previewUrl: undefined,
+                      }),
+                  })
                 }
               />
+              {memory.media ? (
+                <UploadedMediaNote
+                  label={memory.media.originalFilename ?? "Image saved"}
+                  onRemove={() =>
+                    void removeMedia(memory.media, () =>
+                      updateMemory(memory.id, {
+                        media: undefined,
+                        previewUrl: undefined,
+                      }),
+                    )
+                  }
+                />
+              ) : null}
             </div>
           </div>
         ))}
@@ -760,10 +1392,23 @@ function MemoriesStep({
 function GameStep({
   draft,
   updateDraft,
+  uploadMedia,
+  removeMedia,
+  uploadStates,
+  retryUpload,
 }: {
   draft: BuilderDraft;
   updateDraft: (patch: DraftPatch) => void;
+  uploadMedia: (file: File, target: MediaTarget) => Promise<void>;
+  removeMedia: (
+    media: DraftMediaReference | undefined,
+    apply: () => void,
+  ) => Promise<void>;
+  uploadStates: Record<string, UploadState>;
+  retryUpload: (key: string) => void;
 }) {
+  const puzzleUploadKey = "puzzle-image:puzzle";
+
   return (
     <div className="max-w-[48rem] space-y-6">
       <SegmentedControl
@@ -788,7 +1433,10 @@ function GameStep({
               id="puzzle-image"
               value={draft.puzzleImageUrl}
               onChange={(event) =>
-                updateDraft({ puzzleImageUrl: event.target.value })
+                updateDraft({
+                  puzzleImageUrl: event.target.value,
+                  puzzleMedia: undefined,
+                })
               }
               className={inputClassName}
             />
@@ -801,7 +1449,7 @@ function GameStep({
               style={{
                 backgroundImage: getPreviewImage(
                   draft.puzzlePreviewUrl,
-                  draft.puzzleImageUrl,
+                  mediaPreview(draft.puzzleMedia) || draft.puzzleImageUrl,
                 ),
               }}
             />
@@ -809,8 +1457,36 @@ function GameStep({
               id="puzzle-upload"
               label="Upload puzzle image"
               accept="image/*"
-              onChange={(puzzlePreviewUrl) => updateDraft({ puzzlePreviewUrl })}
+              state={uploadStates[puzzleUploadKey]}
+              onRetry={() => retryUpload(puzzleUploadKey)}
+              onChange={(file) =>
+                uploadMedia(file, {
+                  kind: "puzzle-image",
+                  clientKey: "puzzle",
+                  oldMedia: draft.puzzleMedia,
+                  applyPreview: (puzzlePreviewUrl) =>
+                    updateDraft({ puzzlePreviewUrl }),
+                  applyMedia: (puzzleMedia) =>
+                    updateDraft({
+                      puzzleMedia,
+                      puzzlePreviewUrl: undefined,
+                    }),
+                })
+              }
             />
+            {draft.puzzleMedia ? (
+              <UploadedMediaNote
+                label={draft.puzzleMedia.originalFilename ?? "Puzzle image saved"}
+                onRemove={() =>
+                  void removeMedia(draft.puzzleMedia, () =>
+                    updateDraft({
+                      puzzleMedia: undefined,
+                      puzzlePreviewUrl: undefined,
+                    }),
+                  )
+                }
+              />
+            ) : null}
           </div>
         </>
       ) : (
@@ -830,30 +1506,32 @@ function WishesStep({
   removeWish,
 }: {
   draft: BuilderDraft;
-  updateWish: (index: number, value: string) => void;
+  updateWish: (wishId: string, value: string) => void;
   addWish: () => void;
-  removeWish: (index: number) => void;
+  removeWish: (wishId: string) => void;
 }) {
+  const wishes = normalizeWishes(draft.wishes);
+
   return (
     <div className="max-w-[48rem] space-y-5">
-      {draft.wishes.map((wish, index) => (
-        <div key={`${index}-${wish}`} className="flex items-end gap-4">
+      {wishes.map((wish, index) => (
+        <div key={wish.id} className="flex items-end gap-4">
           <FieldShell
-            id={`wish-${index}`}
+            id={`wish-${wish.id}`}
             label={`Wish ${index + 1}`}
             className="flex-1"
           >
             <Input
-              id={`wish-${index}`}
-              value={wish}
-              onChange={(event) => updateWish(index, event.target.value)}
+              id={`wish-${wish.id}`}
+              value={wish.text}
+              onChange={(event) => updateWish(wish.id, event.target.value)}
               className={inputClassName}
             />
           </FieldShell>
           <IconButton
             label={`Remove wish ${index + 1}`}
-            disabled={draft.wishes.length === 1}
-            onClick={() => removeWish(index)}
+            disabled={wishes.length === 1}
+            onClick={() => removeWish(wish.id)}
             className="mb-0.5"
           >
             <X aria-hidden className="h-5 w-5" />
@@ -877,10 +1555,23 @@ function WishesStep({
 function SurpriseStep({
   draft,
   updateDraft,
+  uploadMedia,
+  removeMedia,
+  uploadStates,
+  retryUpload,
 }: {
   draft: BuilderDraft;
   updateDraft: (patch: DraftPatch) => void;
+  uploadMedia: (file: File, target: MediaTarget) => Promise<void>;
+  removeMedia: (
+    media: DraftMediaReference | undefined,
+    apply: () => void,
+  ) => Promise<void>;
+  uploadStates: Record<string, UploadState>;
+  retryUpload: (key: string) => void;
 }) {
+  const surpriseUploadKey = "surprise-image:surprise";
+
   return (
     <div className="max-w-[48rem] space-y-6">
       <FieldShell id="surprise-title" label="Title">
@@ -903,7 +1594,12 @@ function SurpriseStep({
         <Input
           id="surprise-image"
           value={draft.surpriseImageUrl}
-          onChange={(event) => updateDraft({ surpriseImageUrl: event.target.value })}
+          onChange={(event) =>
+            updateDraft({
+              surpriseImageUrl: event.target.value,
+              surpriseMedia: undefined,
+            })
+          }
           className={inputClassName}
         />
       </FieldShell>
@@ -915,7 +1611,7 @@ function SurpriseStep({
           style={{
             backgroundImage: getPreviewImage(
               draft.surprisePreviewUrl,
-              draft.surpriseImageUrl,
+              mediaPreview(draft.surpriseMedia) || draft.surpriseImageUrl,
             ),
           }}
         />
@@ -923,10 +1619,36 @@ function SurpriseStep({
           id="surprise-upload"
           label="Upload reveal image"
           accept="image/*"
-          onChange={(surprisePreviewUrl) =>
-            updateDraft({ surprisePreviewUrl })
+          state={uploadStates[surpriseUploadKey]}
+          onRetry={() => retryUpload(surpriseUploadKey)}
+          onChange={(file) =>
+            uploadMedia(file, {
+              kind: "surprise-image",
+              clientKey: "surprise",
+              oldMedia: draft.surpriseMedia,
+              applyPreview: (surprisePreviewUrl) =>
+                updateDraft({ surprisePreviewUrl }),
+              applyMedia: (surpriseMedia) =>
+                updateDraft({
+                  surpriseMedia,
+                  surprisePreviewUrl: undefined,
+                }),
+            })
           }
         />
+        {draft.surpriseMedia ? (
+          <UploadedMediaNote
+            label={draft.surpriseMedia.originalFilename ?? "Reveal image saved"}
+            onRemove={() =>
+              void removeMedia(draft.surpriseMedia, () =>
+                updateDraft({
+                  surpriseMedia: undefined,
+                  surprisePreviewUrl: undefined,
+                }),
+              )
+            }
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -1135,13 +1857,19 @@ function UploadControl({
   id,
   label,
   accept,
+  state,
+  onRetry,
   onChange,
 }: {
   id: string;
   label: string;
   accept: string;
-  onChange: (objectUrl: string) => void;
+  state?: UploadState;
+  onRetry: () => void;
+  onChange: (file: File) => void;
 }) {
+  const busy = isUploadBusy(state);
+
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
 
@@ -1149,25 +1877,77 @@ function UploadControl({
       return;
     }
 
-    onChange(URL.createObjectURL(file));
+    onChange(file);
+    event.target.value = "";
   }
 
   return (
-    <div>
+    <div className="space-y-2">
       <input
         id={id}
         type="file"
         accept={accept}
+        disabled={busy}
         onChange={handleChange}
         className="sr-only"
       />
-      <label
-        htmlFor={id}
-        className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/7 px-5 text-sm font-black text-[#d9c9dd] transition hover:border-white/24 hover:text-white focus-within:outline-none focus-within:ring-2 focus-within:ring-[#ff6aaa]"
+      <div className="flex flex-wrap items-center gap-2">
+        <label
+          htmlFor={id}
+          aria-disabled={busy}
+          className={cn(
+            "inline-flex h-11 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/7 px-5 text-sm font-black text-[#d9c9dd] transition hover:border-white/24 hover:text-white focus-within:outline-none focus-within:ring-2 focus-within:ring-[#ff6aaa]",
+            busy && "pointer-events-none opacity-60",
+          )}
+        >
+          {busy ? (
+            <Loader2 aria-hidden className="mr-2 h-4 w-4 animate-spin" />
+          ) : state?.status === "success" ? (
+            <Check aria-hidden className="mr-2 h-4 w-4" />
+          ) : (
+            <Upload aria-hidden className="mr-2 h-4 w-4" />
+          )}
+          {uploadLabel(state, label)}
+        </label>
+        {state?.status === "error" ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex h-10 items-center justify-center rounded-full border border-white/12 bg-white/6 px-4 text-xs font-black text-[#ffd1e6] transition hover:border-[#ff7bb2]/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6aaa]"
+          >
+            <RotateCcw aria-hidden className="mr-2 h-3.5 w-3.5" />
+            Retry
+          </button>
+        ) : null}
+      </div>
+      {state?.status === "error" && state.error ? (
+        <p className="max-w-md text-xs font-bold leading-5 text-[#ff9fc8]">
+          {state.error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function UploadedMediaNote({
+  label,
+  onRemove,
+}: {
+  label: string;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-2 rounded-full border border-[#ffe680]/18 bg-[#ffe680]/8 px-3 py-2 text-xs font-bold text-[#ffe680]">
+      <Check aria-hidden className="h-3.5 w-3.5 shrink-0" />
+      <span className="truncate">{label}</span>
+      <button
+        type="button"
+        onClick={onRemove}
+        className="ml-1 rounded-full p-1 text-[#ffd1e6] outline-none transition hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-[#ff6aaa]"
+        aria-label="Remove uploaded media"
       >
-        <Upload aria-hidden className="mr-2 h-4 w-4" />
-        {label}
-      </label>
+        <X aria-hidden className="h-3.5 w-3.5" />
+      </button>
     </div>
   );
 }

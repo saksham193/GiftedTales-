@@ -59,6 +59,8 @@ export type Database = {
           pin_hash: string | null;
           pin_required: boolean;
           builder_version: number;
+          draft_step: number;
+          draft_revision: number;
           theme_config: Json;
           activation_at: string | null;
           expires_at: string | null;
@@ -80,6 +82,8 @@ export type Database = {
           pin_hash?: string | null;
           pin_required?: boolean;
           builder_version?: number;
+          draft_step?: number;
+          draft_revision?: number;
           theme_config?: Json;
           activation_at?: string | null;
           expires_at?: string | null;
@@ -101,6 +105,8 @@ export type Database = {
           pin_hash?: string | null;
           pin_required?: boolean;
           builder_version?: number;
+          draft_step?: number;
+          draft_revision?: number;
           theme_config?: Json;
           activation_at?: string | null;
           expires_at?: string | null;
@@ -129,6 +135,7 @@ export type Database = {
           id: string;
           gift_id: string;
           section_type: string;
+          builder_key: string | null;
           title: string;
           section_order: number;
           is_enabled: boolean;
@@ -139,6 +146,7 @@ export type Database = {
           id?: string;
           gift_id: string;
           section_type: string;
+          builder_key?: string | null;
           title: string;
           section_order: number;
           is_enabled?: boolean;
@@ -149,6 +157,7 @@ export type Database = {
           id?: string;
           gift_id?: string;
           section_type?: string;
+          builder_key?: string | null;
           title?: string;
           section_order?: number;
           is_enabled?: boolean;
@@ -169,31 +178,61 @@ export type Database = {
           id: string;
           gift_id: string;
           media_type: "image" | "audio" | "voice-note" | "video";
+          media_kind:
+            | "memory-image"
+            | "puzzle-image"
+            | "surprise-image"
+            | "custom-audio";
+          client_key: string | null;
           storage_path: string;
+          original_filename: string | null;
+          mime_type: string | null;
+          size_bytes: number | null;
           caption: string | null;
           alt_text: string | null;
           sort_order: number;
           created_at: string;
+          updated_at: string;
         };
         Insert: {
           id?: string;
           gift_id: string;
           media_type: "image" | "audio" | "voice-note" | "video";
+          media_kind?:
+            | "memory-image"
+            | "puzzle-image"
+            | "surprise-image"
+            | "custom-audio";
+          client_key?: string | null;
           storage_path: string;
+          original_filename?: string | null;
+          mime_type?: string | null;
+          size_bytes?: number | null;
           caption?: string | null;
           alt_text?: string | null;
           sort_order?: number;
           created_at?: string;
+          updated_at?: string;
         };
         Update: {
           id?: string;
           gift_id?: string;
           media_type?: "image" | "audio" | "voice-note" | "video";
+          media_kind?:
+            | "memory-image"
+            | "puzzle-image"
+            | "surprise-image"
+            | "custom-audio";
+          client_key?: string | null;
           storage_path?: string;
+          original_filename?: string | null;
+          mime_type?: string | null;
+          size_bytes?: number | null;
           caption?: string | null;
           alt_text?: string | null;
           sort_order?: number;
           created_at?: string;
+          updated_at?: string;
         };
         Relationships: [
           {

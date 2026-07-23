@@ -546,7 +546,10 @@ function MemoryPreview({ draft }: { draft: BuilderDraft }) {
 }
 
 function GamePreview({ draft }: { draft: BuilderDraft }) {
-  const image = getPreviewImage(draft.puzzlePreviewUrl, draft.puzzleImageUrl);
+  const image = getPreviewImage(
+    draft.puzzlePreviewUrl,
+    draft.puzzleMedia?.signedUrl || draft.puzzleImageUrl,
+  );
 
   if (draft.gameId === "memory-match") {
     return (
@@ -624,22 +627,28 @@ function BalloonPreview({ draft }: { draft: BuilderDraft }) {
         Tap each balloon to reveal a little wish
       </p>
       <div className="relative mt-8 h-48 w-56">
-        {draft.wishes.slice(0, 6).map((wish, index) => (
-          <span
-            key={`${wish}-${index}`}
-            className="absolute flex flex-col items-center"
-            style={{
-              left: `${12 + (index % 4) * 25}%`,
-              top: `${index > 3 ? 42 : index % 2 === 0 ? 2 : 10}%`,
-            }}
-          >
+        {draft.wishes.slice(0, 6).map((wish, index) => {
+          const wishId = typeof wish === "string" ? `wish-${index + 1}` : wish.id;
+
+          return (
             <span
-              className="h-16 w-12 rounded-[50%_50%_48%_48%] shadow-[inset_10px_8px_16px_rgba(255,255,255,0.55),0_14px_26px_rgba(0,0,0,0.32)]"
-              style={{ backgroundColor: balloonColors[index % balloonColors.length] }}
-            />
-            <span className="h-12 w-px bg-white/35" />
-          </span>
-        ))}
+              key={wishId}
+              className="absolute flex flex-col items-center"
+              style={{
+                left: `${12 + (index % 4) * 25}%`,
+                top: `${index > 3 ? 42 : index % 2 === 0 ? 2 : 10}%`,
+              }}
+            >
+              <span
+                className="h-16 w-12 rounded-[50%_50%_48%_48%] shadow-[inset_10px_8px_16px_rgba(255,255,255,0.55),0_14px_26px_rgba(0,0,0,0.32)]"
+                style={{
+                  backgroundColor: balloonColors[index % balloonColors.length],
+                }}
+              />
+              <span className="h-12 w-px bg-white/35" />
+            </span>
+          );
+        })}
       </div>
       <span className="rounded-full border border-[#b98536]/70 bg-black/44 px-8 py-3 text-base font-black text-[#c79652]">
         Popped 0/{draft.wishes.length}
@@ -706,7 +715,7 @@ function LetterPreview({ draft }: { draft: BuilderDraft }) {
 function getDraftGalleryItems(draft: BuilderDraft): GalleryItem[] {
   return draft.memories.map((memory, index) => ({
     id: memory.id,
-    imageUrl: memory.previewUrl || memory.imageUrl,
+    imageUrl: memory.previewUrl || memory.media?.signedUrl || memory.imageUrl,
     alt: `Memory ${index + 1}`,
     caption: memory.caption,
     dateLabel: `Memory ${String(index + 1).padStart(2, "0")}`,

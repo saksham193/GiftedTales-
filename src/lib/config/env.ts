@@ -16,13 +16,10 @@ type SupabaseEnvInput = {
 };
 
 function readSupabaseEnv(): SupabaseEnvInput {
-  const env: Partial<Record<string, string>> =
-    typeof process === "undefined" ? {} : process.env;
-
   return {
-    NEXT_PUBLIC_SUPABASE_URL: env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
-      env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   };
 }
 

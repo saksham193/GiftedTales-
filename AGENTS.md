@@ -2,7 +2,7 @@
 
 ## Current Milestone
 
-Milestone 4.1 + 4.2 — Creator Authentication, Ownership and RLS.
+Milestone 4.3 + 4.4 - Persistent Gift Drafts and Secure Media Uploads.
 
 ## Architecture
 
@@ -31,7 +31,14 @@ Milestone 4.1 + 4.2 — Creator Authentication, Ownership and RLS.
 - All creator-written gifts require `owner_id`.
 - Never weaken RLS for convenience.
 - Do not add a service-role key to browser code.
-- Do not implement persistent drafts yet.
+- Object URLs are preview-only.
+- Signed URLs are never persisted.
+- User uploads go only to the private `gift-media` bucket.
+- Storage paths are generated server-side.
+- Draft saves derive ownership from `auth.getUser()`.
+- Publish behavior remains disabled until Milestone 4.6.
+- No service-role key is allowed.
+- Media replacement must not delete the old file before safe save.
 
 ## Local Configuration
 

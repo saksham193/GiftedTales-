@@ -1,2 +1,5 @@
+# Cloudflare/OpenNext local development reads this file shape from `.dev.vars`.
+# Keep real values out of Git. Mirror the public values in `.env.local` when
+# using `npm run dev`.
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key

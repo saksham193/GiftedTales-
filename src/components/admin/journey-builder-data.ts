@@ -1,3 +1,5 @@
+import type { DraftMediaReference } from "@/lib/gifts/draft-schema";
+
 export const builderSteps = [
   {
     id: "recipient",
@@ -327,7 +329,15 @@ export interface MemoryDraft {
   caption: string;
   imageUrl: string;
   previewUrl?: string;
+  media?: DraftMediaReference;
 }
+
+export interface StableWishDraft {
+  id: string;
+  text: string;
+}
+
+export type WishDraft = string | StableWishDraft;
 
 export interface BuilderDraft {
   recipientName: string;
@@ -342,16 +352,19 @@ export interface BuilderDraft {
   introSubtitle: string;
   audioId: AudioId;
   customAudioUrl: string;
+  customAudioMedia?: DraftMediaReference;
   memoryLayoutId: MemoryLayoutId;
   memories: MemoryDraft[];
   gameId: GameId;
   puzzleImageUrl: string;
   puzzlePreviewUrl?: string;
-  wishes: string[];
+  puzzleMedia?: DraftMediaReference;
+  wishes: WishDraft[];
   surpriseTitle: string;
   surpriseMessage: string;
   surpriseImageUrl: string;
   surprisePreviewUrl?: string;
+  surpriseMedia?: DraftMediaReference;
   letterGreeting: string;
   letterBody: string;
   letterSignOff: string;
@@ -360,7 +373,7 @@ export interface BuilderDraft {
 
 export const initialBuilderDraft: BuilderDraft = {
   recipientName: "Cutiepiee",
-  birthday: "25-06-2007",
+  birthday: "2007-06-25",
   pin: "1234",
   pinHint: "",
   themeId: "classic",
@@ -438,9 +451,13 @@ export function getPreviewImage(primary?: string, fallback?: string) {
 }
 
 export function getBirthdayStats(dateLabel: string) {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateLabel);
   const [day, month, year] = dateLabel.split("-").map(Number);
-  const birthDate =
-    day && month && year ? new Date(year, month - 1, day) : new Date(2007, 5, 25);
+  const birthDate = iso
+    ? new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
+    : day && month && year
+      ? new Date(year, month - 1, day)
+      : new Date(2007, 5, 25);
   const previewDate = new Date(2027, 5, 25, 9, 24);
   const diffMs = Math.max(previewDate.getTime() - birthDate.getTime(), 0);
   const days = Math.floor(diffMs / 86_400_000);
