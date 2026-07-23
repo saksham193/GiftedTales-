@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 900" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="night" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#050309"/>
+      <stop offset="0.45" stop-color="#221135"/>
+      <stop offset="1" stop-color="#5b0f23"/>
+    </linearGradient>
+    <radialGradient id="moon" cx="50%" cy="45%" r="58%">
+      <stop offset="0" stop-color="#fff6bd"/>
+      <stop offset="1" stop-color="#fff6bd" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="terrace" x1="0" x2="1">
+      <stop offset="0" stop-color="#f3b75e"/>
+      <stop offset="1" stop-color="#ff6aa9"/>
+    </linearGradient>
+  </defs>
+  <rect width="900" height="900" fill="url(#night)"/>
+  <circle cx="450" cy="260" r="230" fill="url(#moon)" opacity=".32"/>
+  <path d="M182 270c46 24 91 23 134-3s85-24 124 4 83 29 131 2 99-28 153-3" fill="none" stroke="#f7d879" stroke-width="8" stroke-linecap="round" opacity=".72"/>
+  <g fill="#ffd85a">
+    <circle cx="124" cy="140" r="8"/>
+    <circle cx="244" cy="210" r="5"/>
+    <circle cx="706" cy="154" r="7"/>
+    <circle cx="794" cy="286" r="5"/>
+    <circle cx="602" cy="86" r="4"/>
+    <path d="M438 116l12 26 26 12-26 12-12 26-12-26-26-12 26-12z"/>
+  </g>
+  <path d="M0 605c88-42 176-56 264-42s160 5 216-29 139-36 249-5c57 16 114 18 171 5v366H0z" fill="#12060f" opacity=".92"/>
+  <path d="M86 638h728v42H86z" fill="url(#terrace)"/>
+  <path d="M130 680h64v170h-64zm288 0h64v170h-64zm288 0h64v170h-64z" fill="#21102a"/>
+  <path d="M86 722h728" stroke="#f3b75e" stroke-width="10" stroke-linecap="round"/>
+  <g opacity=".92">
+    <circle cx="374" cy="538" r="42" fill="#f3b75e"/>
+    <circle cx="526" cy="538" r="42" fill="#ff77ad"/>
+    <path d="M350 604c32-24 65-36 99-36s67 12 101 36v58H350z" fill="#2b1436"/>
+    <path d="M318 682c64-40 125-60 184-60s117 20 174 60" fill="none" stroke="#ffd85a" stroke-width="7" stroke-linecap="round" opacity=".68"/>
+  </g>
+  <path d="M0 794c120-45 232-56 336-34s205 19 303-8 185-13 261 42v106H0z" fill="#050309" opacity=".74"/>
+</svg>

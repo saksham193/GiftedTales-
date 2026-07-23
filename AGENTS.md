@@ -2,7 +2,7 @@
 
 ## Current Milestone
 
-Milestone 2: Supabase Database Integration and Database-Backed Gift Loading.
+Milestone 3.6: Premium Dark Gift Experience and Product Theme.
 
 ## Architecture
 
@@ -11,6 +11,8 @@ Milestone 2: Supabase Database Integration and Database-Backed Gift Loading.
 - Supabase is the database source of truth for public gift loading.
 - Cloudflare Workers deployment is handled through OpenNext and Wrangler.
 - The gift UI receives domain-level `GiftConfig` props and must not import Supabase clients directly.
+- The recipient experience is a reusable one-section-at-a-time journey powered by typed section content, a section registry, and client-only progress state.
+- Journey sections must stay independent of Supabase and receive serializable domain data from the server route.
 
 ## Safety
 
@@ -21,7 +23,19 @@ Milestone 2: Supabase Database Integration and Database-Backed Gift Loading.
 - Do not add public insert, update, or delete policies.
 - Draft, future, and expired gifts must not be publicly readable.
 - The project must continue to build without local credentials.
+- Do not store private gift content in browser storage. Store only progress identifiers such as the current section ID and completed section IDs.
+- Do not render user-provided HTML or use `dangerouslySetInnerHTML`.
+- Do not add public database write policies or weaken existing RLS for journey features.
 
 ## Local Configuration
 
 Use `.dev.vars` as the preferred local file for Cloudflare/OpenNext development. Keep real values out of Git. `.env.local` may be used for standard Next.js development, but it must also remain ignored.
+
+## Journey Engine Guidance
+
+- Keep `src/app/gift/[slug]/page.tsx` as a Server Component.
+- Keep the client journey under `src/components/gift/journey/`.
+- Add new implemented section types through typed domain content, Zod parsing, and the section registry.
+- Unknown or future section types must render a graceful fallback.
+- Respect reduced-motion preferences, keyboard navigation, focus management, and touch navigation.
+- Avoid adding large animation, carousel, WebGL, or Three.js dependencies.

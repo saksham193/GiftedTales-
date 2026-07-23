@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#090514"/>
+      <stop offset=".6" stop-color="#31205c"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="paper" x1="0" x2="1">
+      <stop offset="0" stop-color="#fff7ed"/>
+      <stop offset="1" stop-color="#fde7f2"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="640" fill="url(#bg)"/>
+  <rect x="230" y="138" width="500" height="344" rx="28" fill="url(#paper)" opacity=".96"/>
+  <path d="M256 184h448M256 244h360M256 304h408M256 364h296" stroke="#7c3aed" stroke-width="16" stroke-linecap="round" opacity=".36"/>
+  <path d="M230 424l210-154c26-19 54-19 80 0l210 154v30c0 16-12 28-28 28H258c-16 0-28-12-28-28z" fill="#f9a8d4" opacity=".72"/>
+  <path d="M332 176c48-48 99-48 148 0 49-48 100-48 148 0-44 70-94 114-148 132-54-18-104-62-148-132z" fill="#a78bfa" opacity=".86"/>
+  <g fill="#fff7ed" opacity=".9">
+    <circle cx="112" cy="134" r="4"/>
+    <circle cx="804" cy="118" r="5"/>
+    <circle cx="818" cy="424" r="3"/>
+    <path d="M154 404l8 18 18 8-18 8-8 18-8-18-18-8 18-8z"/>
+  </g>
+</svg>

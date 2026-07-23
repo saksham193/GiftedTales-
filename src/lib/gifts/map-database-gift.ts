@@ -1,12 +1,8 @@
 import { z } from "zod";
 
 import { GiftDataError } from "@/lib/gifts/gift-errors";
-import type {
-  GiftConfig,
-  GiftSection,
-  GiftSectionContent,
-  GiftSectionType,
-} from "@/types/gift";
+import { parseSectionFromDatabase } from "@/lib/gifts/section-schemas";
+import type { GiftConfig, GiftSection } from "@/types/gift";
 import type { Database } from "@/types/database";
 
 type GiftRow = Database["public"]["Tables"]["gifts"]["Row"];
@@ -37,36 +33,13 @@ export interface PublishedGiftQueryRow
   gift_sections: GiftSectionQueryRow[] | null;
 }
 
-const giftSectionTypeSchema = z.enum([
-  "opening",
-  "pin",
-  "gift-box",
-  "balloons",
-  "gallery",
-  "timeline",
-  "cake",
-  "letter",
-  "finale",
-]);
-
 const themeSchema = z
   .object({
     name: z.string().min(1).default("Magical Night"),
-    background: z.string().min(1).default("#090514"),
-    primary: z.string().min(1).default("#a78bfa"),
-    secondary: z.string().min(1).default("#f9a8d4"),
-    text: z.string().min(1).default("#fff7ed"),
-  })
-  .strip();
-
-const sectionContentSchema = z
-  .object({
-    message: z.string().min(1).max(2000).optional(),
-    body: z.string().min(1).max(4000).optional(),
-    items: z.array(z.string().min(1).max(300)).max(20).optional(),
-    imageUrls: z.array(z.string().url()).max(20).optional(),
-    captions: z.array(z.string().min(1).max(300)).max(20).optional(),
-    ctaLabel: z.string().min(1).max(80).optional(),
+    background: z.string().min(1).default("#050309"),
+    primary: z.string().min(1).default("#ff4f91"),
+    secondary: z.string().min(1).default("#ffd85a"),
+    text: z.string().min(1).default("#fff3bf"),
   })
   .strip();
 
@@ -95,23 +68,14 @@ function parseTheme(row: PublishedGiftQueryRow) {
 }
 
 function parseSection(row: GiftSectionQueryRow) {
-  const sectionType = giftSectionTypeSchema.safeParse(row.section_type);
-  const content = sectionContentSchema.safeParse(row.content ?? {});
-
-  if (!sectionType.success || !content.success) {
-    throw new GiftDataError("invalid_data", "Gift section data is invalid.", {
-      cause: sectionType.success ? content.error : sectionType.error,
-    });
-  }
-
-  return {
+  return parseSectionFromDatabase({
     id: row.id,
-    type: sectionType.data as GiftSectionType,
+    type: row.section_type,
     title: row.title,
     enabled: row.is_enabled,
     order: row.section_order,
-    content: content.data satisfies GiftSectionContent,
-  };
+    content: row.content,
+  });
 }
 
 export function isGiftPubliclyAvailable(
@@ -156,8 +120,9 @@ export function mapDatabaseGift(row: PublishedGiftQueryRow): GiftConfig {
     },
     senderName: row.sender_name,
     introMessage:
-      openingSection?.content.message ??
-      openingSection?.content.body ??
+      (openingSection?.type === "opening"
+        ? openingSection.content.message
+        : undefined) ??
       defaultIntroMessage,
     theme: parseTheme(row),
     sections: sections satisfies GiftSection[],
