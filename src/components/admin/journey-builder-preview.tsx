@@ -12,6 +12,8 @@ import {
   Sun,
 } from "lucide-react";
 
+import { MemoryMatchGame } from "@/components/gift/journey/memory-match-game";
+import { MemoryLayoutExperience } from "@/components/gift/journey/memory-layouts";
 import {
   type BuilderDraft,
   getBirthdayStats,
@@ -21,6 +23,7 @@ import {
   getWrapOption,
 } from "@/components/admin/journey-builder-data";
 import { cn } from "@/lib/utils";
+import type { GalleryItem } from "@/types/gift";
 
 const previewFireflies = [
   ["8%", "10%", "0.7", "0.75rem"],
@@ -525,50 +528,40 @@ function WelcomePreview({ draft }: { draft: BuilderDraft }) {
 }
 
 function MemoryPreview({ draft }: { draft: BuilderDraft }) {
-  const activeMemory = draft.memories[0];
-  const image = getPreviewImage(activeMemory?.previewUrl, activeMemory?.imageUrl);
-
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
-      <h2 className="text-[2rem] font-black leading-tight text-[#ffe66f] drop-shadow-[0_0_18px_rgba(255,216,90,0.48)]">
-        Cute Memories 💕
-      </h2>
-      <div className="relative mt-8 h-64 w-52">
-        <span className="absolute inset-0 translate-x-4 rotate-6 rounded-sm bg-[#f0ddea]" />
-        <span className="absolute inset-0 translate-x-2 rotate-3 rounded-sm bg-[#fff1f7]" />
-        <figure className="absolute inset-0 -rotate-4 rounded-sm bg-[#fffaf0] p-3 pb-14 shadow-[0_26px_58px_rgba(0,0,0,0.5)]">
-          <div
-            className="h-full w-full bg-[#160914] bg-cover bg-center"
-            style={{ backgroundImage: image }}
-          />
-          <figcaption className="absolute inset-x-3 bottom-4 text-center font-serif text-base italic leading-tight text-[#76553e]">
-            {activeMemory?.caption || "A favorite little memory ✨"}
-          </figcaption>
-        </figure>
-      </div>
-      <div className="mt-5 flex gap-2">
-        {draft.memories.slice(0, 4).map((memory, index) => (
-          <span
-            key={memory.id}
-            className={cn(
-              "h-2.5 w-2.5 rounded-full bg-[#7e5530]",
-              index === 0 && "bg-[#ffd85a]",
-            )}
-          />
-        ))}
-      </div>
-      <p className="mt-3 text-[0.68rem] font-bold text-[#c99755]">
-        ← swipe, or tap the photo →
-      </p>
-      <span className="mt-6 rounded-full border border-[#b98536]/70 bg-black/44 px-8 py-3 text-base font-black text-[#ffe680]">
-        Next Surprise 🎁
-      </span>
+      <MemoryLayoutExperience
+        title="Cute Memories"
+        hint="Swipe the screen or drag the filmstrip, double-tap a frame to enlarge."
+        buttonLabel="Next Surprise"
+        items={getDraftGalleryItems(draft)}
+        layout={draft.memoryLayoutId}
+        reducedMotion={false}
+        previewMode
+        onComplete={() => undefined}
+        onContinue={() => undefined}
+      />
     </div>
   );
 }
 
 function GamePreview({ draft }: { draft: BuilderDraft }) {
   const image = getPreviewImage(draft.puzzlePreviewUrl, draft.puzzleImageUrl);
+
+  if (draft.gameId === "memory-match") {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center">
+        <MemoryMatchGame
+          title="Memory Match"
+          subtitle="Find all the matching pairs ✨"
+          reducedMotion={false}
+          previewMode
+          onComplete={() => undefined}
+          onContinue={() => undefined}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
@@ -708,6 +701,16 @@ function LetterPreview({ draft }: { draft: BuilderDraft }) {
       </span>
     </div>
   );
+}
+
+function getDraftGalleryItems(draft: BuilderDraft): GalleryItem[] {
+  return draft.memories.map((memory, index) => ({
+    id: memory.id,
+    imageUrl: memory.previewUrl || memory.imageUrl,
+    alt: `Memory ${index + 1}`,
+    caption: memory.caption,
+    dateLabel: `Memory ${String(index + 1).padStart(2, "0")}`,
+  }));
 }
 
 export { CakeObject, GiftObject };

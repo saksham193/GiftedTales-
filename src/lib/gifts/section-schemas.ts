@@ -136,16 +136,26 @@ const galleryItemSchema = z
 
 export const galleryContentSchema = z
   .object({
+    layout: z.enum(["polaroid", "cinema", "scrapbook"]).default("polaroid"),
     title: shortText,
     description: optionalText,
     hint: optionalText,
     buttonLabel: optionalText,
-    items: z.array(galleryItemSchema).max(8).default([]),
+    items: z.array(galleryItemSchema).max(12).default([]),
   })
   .strip();
 
-export const puzzleContentSchema = z
+const memoryMatchPairSchema = z
   .object({
+    id: text.max(80),
+    label: text.max(80),
+    symbol: z.string().trim().min(1).max(12),
+  })
+  .strip();
+
+const slidingPuzzleContentSchema = z
+  .object({
+    gameType: z.literal("sliding-puzzle").default("sliding-puzzle"),
     title: shortText,
     subtitle: optionalText,
     imageUrl: localImagePath,
@@ -155,6 +165,22 @@ export const puzzleContentSchema = z
     buttonLabel: optionalText,
   })
   .strip();
+
+const memoryMatchContentSchema = z
+  .object({
+    gameType: z.literal("memory-match"),
+    title: shortText,
+    subtitle: optionalText,
+    pairs: z.array(memoryMatchPairSchema).min(3).max(6).optional(),
+    shuffleLabel: optionalText,
+    buttonLabel: optionalText,
+  })
+  .strip();
+
+export const puzzleContentSchema = z.union([
+  memoryMatchContentSchema,
+  slidingPuzzleContentSchema,
+]);
 
 export const scratchCardContentSchema = z
   .object({
@@ -415,6 +441,7 @@ export function parseSectionFromDatabase(input: {
 
   if (input.type === "gallery") {
     const fallback: GallerySectionContent = {
+      layout: "polaroid",
       title: input.title,
       description: legacyText(
         rawContent,
@@ -441,6 +468,7 @@ export function parseSectionFromDatabase(input: {
 
   if (input.type === "puzzle") {
     const fallback: PuzzleSectionContent = {
+      gameType: "sliding-puzzle",
       title: input.title,
       subtitle: "Solve to unlock a small message.",
       imageUrl: "/images/placeholders/puzzle-birthday.svg",

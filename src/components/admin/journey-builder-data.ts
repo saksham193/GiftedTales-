@@ -388,6 +388,11 @@ export const initialBuilderDraft: BuilderDraft = {
       caption: "Every little laugh became a memory 💛",
       imageUrl: "/images/placeholders/memory-3.svg",
     },
+    {
+      id: "memory-4",
+      caption: "Ice cream and sunshine 🌞",
+      imageUrl: "/images/placeholders/puzzle-birthday.svg",
+    },
   ],
   gameId: "sliding-puzzle",
   puzzleImageUrl: "/images/placeholders/puzzle-birthday.svg",

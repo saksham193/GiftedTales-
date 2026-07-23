@@ -2,6 +2,10 @@ export type Occasion = "birthday" | "friendship" | "anniversary";
 
 export type GiftStatus = "draft" | "published" | "archived";
 
+export type MemoryLayout = "polaroid" | "cinema" | "scrapbook";
+
+export type GiftGameType = "sliding-puzzle" | "memory-match";
+
 export type GiftSectionType =
   | ImplementedGiftSectionType
   | "timeline";
@@ -106,6 +110,7 @@ export interface GalleryItem {
 }
 
 export interface GallerySectionContent {
+  layout: MemoryLayout;
   title: string;
   description?: string;
   hint?: string;
@@ -113,7 +118,8 @@ export interface GallerySectionContent {
   items: GalleryItem[];
 }
 
-export interface PuzzleSectionContent {
+export interface SlidingPuzzleSectionContent {
+  gameType: "sliding-puzzle";
   title: string;
   subtitle?: string;
   imageUrl: string;
@@ -122,6 +128,25 @@ export interface PuzzleSectionContent {
   solveLabel?: string;
   buttonLabel?: string;
 }
+
+export interface MemoryMatchPair {
+  id: string;
+  label: string;
+  symbol: string;
+}
+
+export interface MemoryMatchSectionContent {
+  gameType: "memory-match";
+  title: string;
+  subtitle?: string;
+  pairs?: MemoryMatchPair[];
+  shuffleLabel?: string;
+  buttonLabel?: string;
+}
+
+export type PuzzleSectionContent =
+  | SlidingPuzzleSectionContent
+  | MemoryMatchSectionContent;
 
 export interface ScratchCardSectionContent {
   title: string;

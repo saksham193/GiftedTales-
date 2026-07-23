@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ChangeEvent, ReactNode } from "react";
-import { useMemo, useState } from "react";
+import type { CSSProperties, ChangeEvent, ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Calendar,
@@ -44,9 +44,37 @@ import { cn } from "@/lib/utils";
 
 type DraftPatch = Partial<BuilderDraft>;
 
+function isObjectUrl(value?: string) {
+  return Boolean(value?.startsWith("blob:"));
+}
+
+function revokeObjectUrl(value: string | undefined, knownUrls: Set<string>) {
+  if (value && knownUrls.has(value)) {
+    URL.revokeObjectURL(value);
+    knownUrls.delete(value);
+  }
+}
+
+function mergeMemory(
+  memory: MemoryDraft,
+  patch: Partial<MemoryDraft>,
+  knownUrls: Set<string>,
+) {
+  if (patch.previewUrl && patch.previewUrl !== memory.previewUrl) {
+    if (isObjectUrl(patch.previewUrl)) {
+      knownUrls.add(patch.previewUrl);
+    }
+
+    revokeObjectUrl(memory.previewUrl, knownUrls);
+  }
+
+  return { ...memory, ...patch };
+}
+
 export function JourneyBuilder() {
   const [draft, setDraft] = useState<BuilderDraft>(initialBuilderDraft);
   const [stepIndex, setStepIndex] = useState(0);
+  const objectUrlsRef = useRef(new Set<string>());
   const step = builderSteps[stepIndex];
   const stepNumber = stepIndex + 1;
   const percent = Math.round((stepNumber / builderSteps.length) * 100);
@@ -65,7 +93,7 @@ export function JourneyBuilder() {
       ...current,
       createStatus: undefined,
       memories: current.memories.map((memory) =>
-        memory.id === id ? { ...memory, ...patch } : memory,
+        memory.id === id ? mergeMemory(memory, patch, objectUrlsRef.current) : memory,
       ),
     }));
   }
@@ -91,10 +119,27 @@ export function JourneyBuilder() {
       createStatus: undefined,
       memories:
         current.memories.length > 1
-          ? current.memories.filter((memory) => memory.id !== id)
+          ? current.memories.filter((memory) => {
+              const keep = memory.id !== id;
+
+              if (!keep) {
+                revokeObjectUrl(memory.previewUrl, objectUrlsRef.current);
+              }
+
+              return keep;
+            })
           : current.memories,
     }));
   }
+
+  useEffect(() => {
+    const urls = objectUrlsRef.current;
+
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
 
   function updateWish(index: number, value: string) {
     setDraft((current) => ({
@@ -625,6 +670,10 @@ function MemoriesStep({
         }))}
         onChange={(memoryLayoutId) => updateDraft({ memoryLayoutId })}
       />
+      <p className="max-w-3xl text-sm font-medium leading-6 text-[#8f8299]">
+        Polaroid, Cinema and Scrapbook all use the same memories below. Local
+        uploads update this live preview only until backend save wiring exists.
+      </p>
 
       <div className="space-y-4">
         {draft.memories.map((memory, index) => (
@@ -727,33 +776,49 @@ function GameStep({
         onChange={(gameId) => updateDraft({ gameId })}
       />
 
-      <FieldShell id="puzzle-image" label="Puzzle image URL">
-        <Input
-          id="puzzle-image"
-          value={draft.puzzleImageUrl}
-          onChange={(event) => updateDraft({ puzzleImageUrl: event.target.value })}
-          className={inputClassName}
-        />
-      </FieldShell>
+      {draft.gameId === "sliding-puzzle" ? (
+        <>
+          <p className="max-w-3xl text-sm font-medium leading-6 text-[#8f8299]">
+            A classic image puzzle using your selected picture. Shuffle, slide
+            tiles and solve to unlock the next stage.
+          </p>
 
-      <div className="flex items-center gap-4">
-        <div
-          aria-hidden
-          className="h-18 w-18 shrink-0 rounded-lg border border-white/12 bg-[#160914] bg-cover bg-center"
-          style={{
-            backgroundImage: getPreviewImage(
-              draft.puzzlePreviewUrl,
-              draft.puzzleImageUrl,
-            ),
-          }}
-        />
-        <UploadControl
-          id="puzzle-upload"
-          label="Upload puzzle image"
-          accept="image/*"
-          onChange={(puzzlePreviewUrl) => updateDraft({ puzzlePreviewUrl })}
-        />
-      </div>
+          <FieldShell id="puzzle-image" label="Puzzle image URL">
+            <Input
+              id="puzzle-image"
+              value={draft.puzzleImageUrl}
+              onChange={(event) =>
+                updateDraft({ puzzleImageUrl: event.target.value })
+              }
+              className={inputClassName}
+            />
+          </FieldShell>
+
+          <div className="flex items-center gap-4">
+            <div
+              aria-hidden
+              className="h-18 w-18 shrink-0 rounded-lg border border-white/12 bg-[#160914] bg-cover bg-center"
+              style={{
+                backgroundImage: getPreviewImage(
+                  draft.puzzlePreviewUrl,
+                  draft.puzzleImageUrl,
+                ),
+              }}
+            />
+            <UploadControl
+              id="puzzle-upload"
+              label="Upload puzzle image"
+              accept="image/*"
+              onChange={(puzzlePreviewUrl) => updateDraft({ puzzlePreviewUrl })}
+            />
+          </div>
+        </>
+      ) : (
+        <p className="max-w-3xl text-sm font-medium leading-6 text-[#8f8299]">
+          A quick flip-and-match game with 3 pairs of playful symbols, 6 cards
+          total and no photos needed.
+        </p>
+      )}
     </div>
   );
 }
@@ -1041,7 +1106,10 @@ function SegmentedControl<TValue extends string>({
   return (
     <div className="space-y-3">
       <p className={labelClassName}>{label}</p>
-      <div className="inline-flex max-w-full overflow-hidden rounded-lg border border-white/12 bg-white/[0.045] p-1">
+      <div
+        className="grid max-w-[48rem] grid-cols-[repeat(var(--segment-count),minmax(0,1fr))] overflow-hidden rounded-lg border border-white/12 bg-white/[0.045] p-1"
+        style={{ "--segment-count": options.length } as CSSProperties}
+      >
         {options.map((option) => (
           <button
             key={option.id}
@@ -1049,7 +1117,7 @@ function SegmentedControl<TValue extends string>({
             aria-pressed={value === option.id}
             onClick={() => onChange(option.id)}
             className={cn(
-              "min-h-10 rounded-md px-5 text-sm font-black text-[#817589] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6aaa]",
+              "min-h-10 rounded-md px-4 text-sm font-black text-[#817589] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6aaa]",
               value === option.id
                 ? "bg-[#6b1d43] text-[#ff4f91]"
                 : "hover:text-white",

@@ -5,13 +5,14 @@ import type { CSSProperties } from "react";
 import { Shuffle, Sparkles } from "lucide-react";
 
 import type { GiftSectionComponentProps } from "@/components/gift/journey/journey-types";
+import { MemoryMatchGame } from "@/components/gift/journey/memory-match-game";
 import {
   GoldButton,
   StageFrame,
   StageKicker,
   StageTitle,
 } from "@/components/gift/journey/journey-visuals";
-import type { PuzzleGiftSection } from "@/types/gift";
+import type { PuzzleGiftSection, SlidingPuzzleSectionContent } from "@/types/gift";
 
 const solvedTiles = [1, 2, 3, 4, 5, 6, 7, 8, 0];
 const shuffledTiles = [1, 2, 3, 4, 0, 6, 7, 5, 8];
@@ -43,9 +44,51 @@ function tileStyle(tile: number, imageUrl: string): CSSProperties {
 
 export function PuzzleSection({
   section,
+  reducedMotion,
   onComplete,
   onContinue,
 }: GiftSectionComponentProps<PuzzleGiftSection>) {
+  if (section.content.gameType === "memory-match") {
+    return (
+      <StageFrame aria-labelledby={`${section.id}-title`}>
+        <div id={`${section.id}-title`} className="mx-auto w-full max-w-sm">
+          <MemoryMatchGame
+            title={section.content.title}
+            subtitle={section.content.subtitle}
+            pairs={section.content.pairs}
+            shuffleLabel={section.content.shuffleLabel}
+            buttonLabel={section.content.buttonLabel}
+            reducedMotion={reducedMotion}
+            onComplete={onComplete}
+            onContinue={onContinue}
+          />
+        </div>
+      </StageFrame>
+    );
+  }
+
+  return (
+    <SlidingPuzzleSection
+      content={section.content}
+      titleId={`${section.id}-title`}
+      onComplete={onComplete}
+      onContinue={onContinue}
+    />
+  );
+}
+
+function SlidingPuzzleSection({
+  content,
+  titleId,
+  onComplete,
+  onContinue,
+}: {
+  content: SlidingPuzzleSectionContent;
+  titleId: string;
+} & Pick<
+  GiftSectionComponentProps<PuzzleGiftSection>,
+  "onComplete" | "onContinue"
+>) {
   const [tiles, setTiles] = useState(shuffledTiles);
   const [moves, setMoves] = useState(0);
   const solved = isSolved(tiles);
@@ -82,12 +125,12 @@ export function PuzzleSection({
   }
 
   return (
-    <StageFrame aria-labelledby={`${section.id}-title`}>
-      <StageTitle id={`${section.id}-title`} className="sm:text-5xl">
-        {section.content.title}
+    <StageFrame aria-labelledby={titleId}>
+      <StageTitle id={titleId} className="sm:text-5xl">
+        {content.title}
       </StageTitle>
       <StageKicker className="mt-3">
-        {section.content.subtitle ?? "Solve to unlock a special message."}
+        {content.subtitle ?? "Solve to unlock a special message."}
       </StageKicker>
 
       <div className="mt-6 flex items-end justify-center gap-5">
@@ -101,7 +144,7 @@ export function PuzzleSection({
           <div
             aria-hidden
             className="h-16 w-16 rounded-xl border border-[#b98536]/60 bg-cover bg-center shadow-[0_12px_28px_rgba(0,0,0,0.28)]"
-            style={{ backgroundImage: `url(${section.content.imageUrl})` }}
+            style={{ backgroundImage: `url(${content.imageUrl})` }}
           />
           <p className="mt-2 text-xs font-black uppercase tracking-[0.24em] text-[#b98536]">
             Picture
@@ -122,7 +165,7 @@ export function PuzzleSection({
               type="button"
               aria-label={`Move puzzle tile ${tile}`}
               className="border border-black/80 bg-cover bg-no-repeat transition focus-visible:z-10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/75"
-              style={tileStyle(tile, section.content.imageUrl)}
+              style={tileStyle(tile, content.imageUrl)}
               onClick={() => moveTile(index)}
             />
           ),
@@ -132,17 +175,17 @@ export function PuzzleSection({
       <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
         <GoldButton type="button" onClick={resetPuzzle}>
           <Shuffle aria-hidden className="mr-2 h-4 w-4" />
-          {section.content.shuffleLabel ?? "Shuffle again"}
+          {content.shuffleLabel ?? "Shuffle again"}
         </GoldButton>
         <GoldButton type="button" onClick={solvePuzzle}>
           <Sparkles aria-hidden className="mr-2 h-4 w-4" />
-          {section.content.solveLabel ?? "Solve it for me"}
+          {content.solveLabel ?? "Solve it for me"}
         </GoldButton>
       </div>
 
       {solved ? (
         <GoldButton type="button" className="mt-5" onClick={onContinue}>
-          {section.content.buttonLabel ?? "Continue"}
+          {content.buttonLabel ?? "Continue"}
         </GoldButton>
       ) : null}
     </StageFrame>
