@@ -62,8 +62,9 @@ export interface CurtainSectionContent {
 export interface PinSectionContent {
   title: string;
   subtitle?: string;
-  demoPin: string;
+  pinLength?: number;
   showDemoPin?: boolean;
+  legacyDemoPin?: string;
   successMessage?: string;
 }
 
@@ -73,6 +74,7 @@ export interface GiftBoxSectionContent {
   revealTitle?: string;
   revealMessage: string;
   buttonLabel?: string;
+  wishes?: BalloonWish[];
 }
 
 export interface BalloonWish {
@@ -155,6 +157,7 @@ export interface ScratchCardSectionContent {
   coverHint?: string;
   hiddenTitle: string;
   hiddenMessage: string;
+  imageUrl?: string;
   revealLabel?: string;
   buttonLabel?: string;
 }
@@ -267,5 +270,15 @@ export interface GiftConfig {
   senderName: string;
   introMessage: string;
   theme: GiftTheme;
+  audio?: {
+    audioId?: string;
+    customAudioUrl?: string;
+    builtInAudioUrl?: string;
+  };
+  security?: {
+    pinRequired: boolean;
+    pinLength: number;
+    pinHint?: string;
+  };
   sections: GiftSection[];
 }

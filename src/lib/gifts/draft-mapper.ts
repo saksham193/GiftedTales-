@@ -9,6 +9,7 @@ import type {
   DraftMediaReference,
   JourneyBuilderDraft,
 } from "@/lib/gifts/draft-schema";
+import type { ImplementedGiftSectionType } from "@/types/gift";
 import type { Database, Json } from "@/types/database";
 
 type GiftSectionRow = Database["public"]["Tables"]["gift_sections"]["Row"];
@@ -26,6 +27,21 @@ export type DraftSectionKey =
   | "wishes"
   | "surprise"
   | "letter";
+
+export type PersistedDraftSectionKey =
+  | DraftSectionKey
+  | "generated-curtain"
+  | "generated-surprise-reveal"
+  | "generated-finale";
+
+export type DraftSectionBuilderRow = {
+  builder_key: PersistedDraftSectionKey;
+  section_type: ImplementedGiftSectionType;
+  title: string;
+  section_order: number;
+  is_enabled: boolean;
+  content: Json;
+};
 
 type DraftSectionInput = Pick<
   GiftSectionRow,
@@ -46,7 +62,7 @@ export const draftSectionKeys = [
   "letter",
 ] as const satisfies readonly DraftSectionKey[];
 
-const sectionTypeByKey: Record<DraftSectionKey, string> = {
+const sectionTypeByKey: Record<DraftSectionKey, ImplementedGiftSectionType> = {
   recipient: "pin",
   theme: "opening",
   wrap: "gift-box",
@@ -193,7 +209,9 @@ export function buildGiftThemeConfig(draft: JourneyBuilderDraft) {
   };
 }
 
-export function buildDraftSections(draft: JourneyBuilderDraft) {
+export function buildDraftSections(
+  draft: JourneyBuilderDraft,
+): DraftSectionBuilderRow[] {
   const sectionContent: Record<DraftSectionKey, Record<string, unknown>> = {
     recipient: {
       title: "Secret code",
@@ -201,8 +219,9 @@ export function buildDraftSections(draft: JourneyBuilderDraft) {
       pinHint: draft.pinHint,
       birthday: draft.birthday,
       recipientName: draft.recipientName,
-      pinConfigured: draft.pin.length === 4,
+      pinConfigured: draft.pinEnabled,
       showDemoPin: false,
+      pinLength: 4,
       successMessage: "Unlocked",
     },
     theme: {
@@ -214,10 +233,16 @@ export function buildDraftSections(draft: JourneyBuilderDraft) {
     wrap: {
       giftType: draft.giftType,
       wrapId: draft.wrapId,
-      title: "A surprise awaits",
+      title: "A surprise awaits you...",
       instruction: "Tap the gift to open it.",
       revealMessage: draft.introSubtitle || "This moment was made for you.",
-      buttonLabel: "Continue",
+      buttonLabel: draft.pinEnabled ? "Unlock the surprise" : "Continue",
+      wishes: draft.wishes.map((wish, index) => ({
+        id: wish.id,
+        label: `Wish ${index + 1}`,
+        message: wish.text,
+        color: balloonColors[index % balloonColors.length],
+      })),
     },
     cake: {
       cakeId: draft.cakeId,
@@ -296,7 +321,7 @@ export function buildDraftSections(draft: JourneyBuilderDraft) {
       imageUrl: imageForStorage(draft.surpriseImageUrl),
       mediaId: mediaId(draft.surpriseMedia),
       revealLabel: "Reveal without scratching",
-      buttonLabel: "Read the letter",
+      buttonLabel: "Open the surprise",
     },
     letter: {
       title: "A Letter Just For You",
@@ -311,14 +336,72 @@ export function buildDraftSections(draft: JourneyBuilderDraft) {
     },
   };
 
-  return draftSectionKeys.map((builderKey, index) => ({
+  const orderByKey: Record<DraftSectionKey, number> = {
+    recipient: 1,
+    theme: 2,
+    wrap: 3,
+    cake: 4,
+    welcome: 5,
+    mood: 6,
+    memories: 7,
+    game: 8,
+    wishes: 9,
+    surprise: 10,
+    letter: 11,
+  };
+
+  const builderSections = draftSectionKeys.map((builderKey) => ({
     builder_key: builderKey,
     section_type: sectionTypeByKey[builderKey],
     title: titleByKey[builderKey],
-    section_order: index + 1,
-    is_enabled: true,
+    section_order: orderByKey[builderKey],
+    is_enabled: !["theme", "mood", "wishes"].includes(builderKey) &&
+      (builderKey !== "recipient" || draft.pinEnabled),
     content: json(sectionContent[builderKey]),
   }));
+
+  return [
+    ...builderSections,
+    {
+      builder_key: "generated-curtain",
+      section_type: "curtain",
+      title: "Open the surprise",
+      section_order: 12,
+      is_enabled: false,
+      content: json({
+        title: "Open the surprise",
+        buttonLabel: "Open",
+      }),
+    },
+    {
+      builder_key: "generated-surprise-reveal",
+      section_type: "surprise-reveal",
+      title: "Surprise Revealed",
+      section_order: 13,
+      is_enabled: true,
+      content: json({
+        eyebrow: "You uncovered it",
+        title: draft.surpriseTitle,
+        message: draft.surpriseMessage,
+        cardTitle: draft.surpriseTitle,
+        cardSubtitle: draft.surpriseMessage,
+        buttonLabel: "Read the letter",
+      }),
+    },
+    {
+      builder_key: "generated-finale",
+      section_type: "finale",
+      title: "The End",
+      section_order: 14,
+      is_enabled: true,
+      content: json({
+        eyebrow: "Made with love",
+        title: `For ${draft.recipientName}`,
+        message: "Replay this journey whenever you want to feel this moment again.",
+        replayLabel: "Replay",
+      }),
+    },
+  ];
 }
 
 export function mapDraftRowsToBuilderDraft({
@@ -352,6 +435,11 @@ export function mapDraftRowsToBuilderDraft({
       draft.recipientName,
     );
     draft.birthday = stringValue(recipient.birthday, draft.birthday);
+    draft.pinEnabled =
+      typeof recipient.pinConfigured === "boolean"
+        ? recipient.pinConfigured
+        : draft.pinEnabled;
+    draft.pinConfigured = draft.pinEnabled;
     draft.pin = "";
     draft.pinHint = stringValue(recipient.pinHint, draft.pinHint);
   }

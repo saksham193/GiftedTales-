@@ -16,7 +16,11 @@ export function getJourneyStorageKey(giftId: string) {
   return `giftstory:journey:${giftId}`;
 }
 
-export function readJourneySnapshot(giftId: string): JourneySnapshot | null {
+export function getDraftPreviewJourneyStorageKey(giftId: string) {
+  return `giftstory:preview:${giftId}:journey`;
+}
+
+export function readJourneySnapshot(storageKey: string): JourneySnapshot | null {
   const storage = getStorage();
 
   if (!storage) {
@@ -24,7 +28,7 @@ export function readJourneySnapshot(giftId: string): JourneySnapshot | null {
   }
 
   try {
-    const raw = storage.getItem(getJourneyStorageKey(giftId));
+    const raw = storage.getItem(storageKey);
 
     if (!raw) {
       return null;
@@ -51,7 +55,7 @@ export function readJourneySnapshot(giftId: string): JourneySnapshot | null {
 }
 
 export function writeJourneySnapshot(
-  giftId: string,
+  storageKey: string,
   snapshot: JourneySnapshot,
 ) {
   const storage = getStorage();
@@ -61,13 +65,13 @@ export function writeJourneySnapshot(
   }
 
   try {
-    storage.setItem(getJourneyStorageKey(giftId), JSON.stringify(snapshot));
+    storage.setItem(storageKey, JSON.stringify(snapshot));
   } catch {
     // Storage can be unavailable in private browsing or locked-down contexts.
   }
 }
 
-export function clearJourneySnapshot(giftId: string) {
+export function clearJourneySnapshot(storageKey: string) {
   const storage = getStorage();
 
   if (!storage) {
@@ -75,7 +79,7 @@ export function clearJourneySnapshot(giftId: string) {
   }
 
   try {
-    storage.removeItem(getJourneyStorageKey(giftId));
+    storage.removeItem(storageKey);
   } catch {
     // Ignore storage cleanup failures.
   }

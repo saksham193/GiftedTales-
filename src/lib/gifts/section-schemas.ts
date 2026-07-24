@@ -18,7 +18,7 @@ import type {
   SurpriseRevealSectionContent,
 } from "@/types/gift";
 
-const implementedSectionTypes = [
+export const implementedSectionTypes = [
   "opening",
   "curtain",
   "pin",
@@ -42,15 +42,31 @@ const text = z.string().trim().min(1);
 const shortText = text.max(180);
 const optionalText = z.string().trim().min(1).max(220).optional();
 const paragraphText = text.max(900);
-const localImagePath = z
-  .string()
-  .regex(/^\/(?!\/)(?!.*(?:javascript:|data:))[A-Za-z0-9/_./-]+$/i, {
-    message: "Images must use safe local public paths.",
-  });
+const safeAssetUrl = z.string().trim().refine((value) => {
+  if (!value) {
+    return false;
+  }
+
+  if (/^(?:javascript|data|vbscript|file|blob):/i.test(value)) {
+    return false;
+  }
+
+  if (value.startsWith("/")) {
+    return !value.startsWith("//") && !value.includes("..");
+  }
+
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}, "Use a safe local or HTTPS asset URL.");
 const hexColor = z.string().regex(/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i);
 const pin = z.string().regex(/^\d{4}$/, {
   message: "Demo PIN must contain exactly four digits.",
 });
+const pinLength = z.number().int().min(4).max(8);
 const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, {
   message: "Dates must use YYYY-MM-DD.",
 });
@@ -76,19 +92,10 @@ export const pinContentSchema = z
   .object({
     title: shortText,
     subtitle: optionalText,
-    demoPin: pin,
+    pinLength: pinLength.default(4),
     showDemoPin: z.boolean().default(false),
+    legacyDemoPin: pin.optional(),
     successMessage: optionalText,
-  })
-  .strip();
-
-export const giftBoxContentSchema = z
-  .object({
-    title: shortText,
-    instruction: optionalText,
-    revealTitle: optionalText,
-    revealMessage: text.max(1400),
-    buttonLabel: optionalText,
   })
   .strip();
 
@@ -101,13 +108,24 @@ const balloonWishSchema = z
   })
   .strip();
 
+export const giftBoxContentSchema = z
+  .object({
+    title: shortText,
+    instruction: optionalText,
+    revealTitle: optionalText,
+    revealMessage: text.max(1400),
+    buttonLabel: optionalText,
+    wishes: z.array(balloonWishSchema).max(10).optional(),
+  })
+  .strip();
+
 export const balloonsContentSchema = z
   .object({
     title: shortText,
     subtitle: optionalText,
     progressLabel: optionalText,
     buttonLabel: optionalText,
-    wishes: z.array(balloonWishSchema).min(1).max(6),
+    wishes: z.array(balloonWishSchema).min(1).max(10),
   })
   .strip();
 
@@ -127,7 +145,7 @@ export const cakeContentSchema = z
 const galleryItemSchema = z
   .object({
     id: text.max(80),
-    imageUrl: localImagePath,
+    imageUrl: safeAssetUrl,
     alt: text.max(220),
     caption: text.max(260),
     dateLabel: optionalText,
@@ -158,7 +176,7 @@ const slidingPuzzleContentSchema = z
     gameType: z.literal("sliding-puzzle").default("sliding-puzzle"),
     title: shortText,
     subtitle: optionalText,
-    imageUrl: localImagePath,
+    imageUrl: safeAssetUrl,
     alt: text.max(220),
     shuffleLabel: optionalText,
     solveLabel: optionalText,
@@ -190,6 +208,7 @@ export const scratchCardContentSchema = z
     coverHint: optionalText,
     hiddenTitle: shortText,
     hiddenMessage: text.max(900),
+    imageUrl: safeAssetUrl.optional(),
     revealLabel: optionalText,
     buttonLabel: optionalText,
   })
@@ -342,8 +361,8 @@ export function parseSectionFromDatabase(input: {
     const fallback: PinSectionContent = {
       title: input.title,
       subtitle: "Enter the secret code",
-      demoPin: "1234",
-      showDemoPin: true,
+      pinLength: 4,
+      showDemoPin: false,
       successMessage: "Unlocked",
     };
 

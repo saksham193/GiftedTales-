@@ -11,6 +11,7 @@ import {
   MusicControl,
 } from "@/components/gift/journey/journey-visuals";
 import { useGiftJourney } from "@/components/gift/journey/use-gift-journey";
+import type { GiftExperienceMode } from "@/components/gift/journey/journey-types";
 import type { GiftConfig } from "@/types/gift";
 
 function isFormLikeTarget(target: EventTarget | null) {
@@ -25,9 +26,17 @@ function isFormLikeTarget(target: EventTarget | null) {
   );
 }
 
-export function GiftJourney({ gift }: { gift: GiftConfig }) {
+export function GiftJourney({
+  gift,
+  mode,
+}: {
+  gift: GiftConfig;
+  mode: GiftExperienceMode;
+}) {
   const reducedMotion = useReducedMotion() ?? false;
-  const [state, actions] = useGiftJourney(gift);
+  const [state, actions] = useGiftJourney(gift, {
+    progressKey: mode.type === "draft-preview" ? mode.progressKey : undefined,
+  });
   const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(
     null,
   );
@@ -156,11 +165,12 @@ export function GiftJourney({ gift }: { gift: GiftConfig }) {
         <div className="absolute inset-x-0 bottom-0 h-1/2 bg-[radial-gradient(ellipse_at_bottom,rgba(96,16,18,0.46),transparent_62%)]" />
       </div>
       <FireflyField reducedMotion={reducedMotion} />
-      <HomeButton />
-      <MusicControl />
+      {mode.type === "public" ? <HomeButton /> : null}
+      <MusicControl audio={gift.audio} />
       <div className="relative z-10 mx-auto min-h-svh w-full max-w-[120rem] px-[max(0.75rem,env(safe-area-inset-left))] py-[max(0.75rem,env(safe-area-inset-top))]">
         <JourneyStage
           gift={gift}
+          mode={mode}
           section={currentSection}
           direction={state.direction}
           reducedMotion={reducedMotion}

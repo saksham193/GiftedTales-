@@ -6,6 +6,10 @@ import {
   mapDatabaseGift,
   type PublishedGiftQueryRow,
 } from "@/lib/gifts/map-database-gift";
+import {
+  createMediaUrlMap,
+  loadGiftMediaRows,
+} from "@/lib/gifts/media-url-resolver";
 import type { GiftConfig } from "@/types/gift";
 
 function logGiftDataError(message: string, error: unknown) {
@@ -44,6 +48,7 @@ export const getPublishedGiftBySlug = cache(
           recipient_nickname,
           sender_name,
           status,
+          pin_required,
           theme_config,
           activation_at,
           expires_at,
@@ -56,6 +61,7 @@ export const getPublishedGiftBySlug = cache(
           ),
           gift_sections (
             id,
+            builder_key,
             section_type,
             title,
             section_order,
@@ -80,8 +86,25 @@ export const getPublishedGiftBySlug = cache(
       return null;
     }
 
+    const { data: mediaRows, error: mediaError } = await loadGiftMediaRows({
+      supabase,
+      giftId: data.id,
+    });
+
+    if (mediaError) {
+      logGiftDataError("Failed to load published gift media.", mediaError);
+      throw new GiftDataError("query_failed", "Unable to load gift media.", {
+        cause: mediaError,
+      });
+    }
+
+    const mediaUrlsById = await createMediaUrlMap({
+      supabase,
+      mediaRows: mediaRows ?? [],
+    });
+
     try {
-      return mapDatabaseGift(data);
+      return mapDatabaseGift(data, { mediaUrlsById });
     } catch (error) {
       logGiftDataError("Failed to map published gift.", error);
 

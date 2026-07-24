@@ -342,6 +342,8 @@ export type WishDraft = string | StableWishDraft;
 export interface BuilderDraft {
   recipientName: string;
   birthday: string;
+  pinEnabled: boolean;
+  pinConfigured?: boolean;
   pin: string;
   pinHint: string;
   themeId: ThemeId;
@@ -374,7 +376,9 @@ export interface BuilderDraft {
 export const initialBuilderDraft: BuilderDraft = {
   recipientName: "Cutiepiee",
   birthday: "2007-06-25",
-  pin: "1234",
+  pinEnabled: false,
+  pinConfigured: false,
+  pin: "",
   pinHint: "",
   themeId: "classic",
   giftType: "box",

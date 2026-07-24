@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Mic, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 
 import type { GiftSectionComponentProps } from "@/components/gift/journey/journey-types";
@@ -50,9 +50,19 @@ function getAgeStats(birthDate: string, now: Date | null) {
 
   const diffMs = Math.max(now.getTime() - birth.getTime(), 0);
   const days = Math.floor(diffMs / 86_400_000);
+  let years = now.getFullYear() - birth.getFullYear();
+  const birthdayThisYear = new Date(
+    now.getFullYear(),
+    birth.getMonth(),
+    birth.getDate(),
+  );
+
+  if (now < birthdayThisYear) {
+    years -= 1;
+  }
 
   return {
-    years: Math.floor(days / 365.2425),
+    years: Math.max(years, 0),
     days,
     hours: Math.floor(diffMs / 3_600_000),
     minutes: Math.floor(diffMs / 60_000),
@@ -109,6 +119,13 @@ export function CakeSection({
 }: GiftSectionComponentProps<CakeGiftSection>) {
   const [now, setNow] = useState<Date | null>(null);
   const [candlesBlown, setCandlesBlown] = useState(false);
+  const [micState, setMicState] = useState<
+    "idle" | "requesting" | "listening" | "denied" | "unsupported"
+  >("idle");
+  const [inputLevel, setInputLevel] = useState(0);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const analyserFrameRef = useRef<number | null>(null);
   const displayName =
     section.content.recipientDisplayName ??
     gift.recipient.nickname ??
@@ -119,11 +136,116 @@ export function CakeSection({
     return () => window.clearTimeout(timer);
   }, []);
 
+  const stopListening = useCallback((options: { resetLevel?: boolean } = {}) => {
+    if (analyserFrameRef.current) {
+      window.cancelAnimationFrame(analyserFrameRef.current);
+      analyserFrameRef.current = null;
+    }
+
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+
+    if (audioContextRef.current) {
+      void audioContextRef.current.close();
+      audioContextRef.current = null;
+    }
+
+    if (options.resetLevel !== false) {
+      setInputLevel(0);
+    }
+    window.dispatchEvent(new CustomEvent("giftstory:music-duck", {
+      detail: { duck: false },
+    }));
+  }, []);
+
   useEffect(() => {
     if (candlesBlown) {
       onComplete();
     }
   }, [candlesBlown, onComplete]);
+
+  useEffect(() => () => stopListening({ resetLevel: false }), [stopListening]);
+
+  function blowOutCandles() {
+    stopListening();
+    setCandlesBlown(true);
+  }
+
+  async function startListening() {
+    if (candlesBlown || micState === "requesting" || micState === "listening") {
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMicState("unsupported");
+      return;
+    }
+
+    setMicState("requesting");
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+        },
+      });
+      const AudioContextCtor =
+        window.AudioContext ??
+        (window as Window & { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+
+      if (!AudioContextCtor) {
+        stream.getTracks().forEach((track) => track.stop());
+        setMicState("unsupported");
+        return;
+      }
+
+      const audioContext = new AudioContextCtor();
+      const source = audioContext.createMediaStreamSource(stream);
+      const analyser = audioContext.createAnalyser();
+      const samples = new Uint8Array(analyser.fftSize);
+      let strongFrames = 0;
+
+      analyser.fftSize = 1024;
+      analyser.smoothingTimeConstant = 0.58;
+      source.connect(analyser);
+      streamRef.current = stream;
+      audioContextRef.current = audioContext;
+      setMicState("listening");
+      window.dispatchEvent(new CustomEvent("giftstory:music-duck", {
+        detail: { duck: true },
+      }));
+
+      const tick = () => {
+        analyser.getByteTimeDomainData(samples);
+
+        let sum = 0;
+
+        for (let index = 0; index < samples.length; index += 1) {
+          const centered = (samples[index] - 128) / 128;
+          sum += centered * centered;
+        }
+
+        const rms = Math.sqrt(sum / samples.length);
+        const level = Math.min(1, rms * 4.6);
+        setInputLevel(level);
+        strongFrames = level > 0.62 ? strongFrames + 1 : Math.max(0, strongFrames - 1);
+
+        if (strongFrames >= 5) {
+          blowOutCandles();
+          return;
+        }
+
+        analyserFrameRef.current = window.requestAnimationFrame(tick);
+      };
+
+      analyserFrameRef.current = window.requestAnimationFrame(tick);
+    } catch {
+      stopListening();
+      setMicState("denied");
+    }
+  }
 
   const stats = useMemo(
     () => getAgeStats(section.content.birthDate, now),
@@ -175,7 +297,7 @@ export function CakeSection({
         aria-label="Blow out the birthday candles"
         aria-pressed={candlesBlown}
         className="group relative mx-auto mt-6 h-[20rem] w-[min(84vw,23rem)] touch-manipulation rounded-[2rem] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/70"
-        onClick={() => setCandlesBlown(true)}
+        onClick={blowOutCandles}
         whileHover={reducedMotion || candlesBlown ? undefined : { y: -3, scale: 1.01 }}
         whileTap={reducedMotion || candlesBlown ? undefined : { scale: 0.985 }}
         animate={
@@ -290,6 +412,41 @@ export function CakeSection({
           ? section.content.blownMessage ?? "Make a wish."
           : section.content.tapInstruction ?? "Tap the cake to blow out the candles."}
       </p>
+
+      {!candlesBlown ? (
+        <div className="mt-4 flex w-full max-w-sm flex-col items-center gap-3">
+          <GoldButton
+            type="button"
+            onClick={() => void startListening()}
+            disabled={micState === "requesting" || micState === "listening"}
+          >
+            <Mic aria-hidden className="mr-2 h-4 w-4" />
+            {micState === "listening"
+              ? "Listening..."
+              : micState === "requesting"
+                ? "Requesting microphone..."
+                : "Blow with microphone"}
+          </GoldButton>
+          <div
+            className="h-2 w-full overflow-hidden rounded-full bg-white/10"
+            aria-hidden={micState !== "listening"}
+          >
+            <span
+              className="block h-full rounded-full bg-[#ffd85a] shadow-[0_0_18px_rgba(255,216,90,0.6)] transition-[width]"
+              style={{ width: `${Math.round(inputLevel * 100)}%` }}
+            />
+          </div>
+          <p className="min-h-5 text-xs font-bold text-[#b98b4a]" aria-live="polite">
+            {micState === "denied"
+              ? "Microphone was blocked. Tap the cake instead."
+              : micState === "unsupported"
+                ? "Microphone is unavailable here. Tap the cake instead."
+                : micState === "listening"
+                  ? "Blow steadily toward your microphone."
+                  : ""}
+          </p>
+        </div>
+      ) : null}
 
       {candlesBlown ? (
         <GoldButton type="button" className="mt-5" onClick={onContinue}>

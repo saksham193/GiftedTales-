@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { ArrowLeft, Music2, VolumeX } from "lucide-react";
 import { motion } from "motion/react";
@@ -162,7 +162,13 @@ export function HomeButton() {
   );
 }
 
-function createAmbientAudio(): OscillatorBundle | null {
+const builtInSoundtracks = {
+  dooron: [196, 246.94, 329.63],
+  "soft-warm": [174.61, 220, 261.63],
+  "gentle-upbeat": [261.63, 329.63, 392],
+} as const;
+
+function createAmbientAudio(audioId?: string): OscillatorBundle | null {
   const AudioContextCtor =
     window.AudioContext ?? (window as AudioWindow).webkitAudioContext;
 
@@ -175,9 +181,12 @@ function createAmbientAudio(): OscillatorBundle | null {
   gain.gain.setValueAtTime(0.035, context.currentTime);
   gain.connect(context.destination);
 
-  const oscillators = [220, 277.18, 329.63].map((frequency) => {
+  const frequencies =
+    builtInSoundtracks[audioId as keyof typeof builtInSoundtracks] ??
+    builtInSoundtracks.dooron;
+  const oscillators = frequencies.map((frequency, index) => {
     const oscillator = context.createOscillator();
-    oscillator.type = "sine";
+    oscillator.type = index === 1 ? "triangle" : "sine";
     oscillator.frequency.setValueAtTime(frequency, context.currentTime);
     oscillator.connect(gain);
     oscillator.start();
@@ -187,20 +196,61 @@ function createAmbientAudio(): OscillatorBundle | null {
   return { context, gain, oscillators };
 }
 
-export function MusicControl() {
+export function MusicControl({
+  audio,
+}: {
+  audio?: {
+    audioId?: string;
+    customAudioUrl?: string;
+  };
+}) {
   const bundleRef = useRef<OscillatorBundle | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isUnavailable, setIsUnavailable] = useState(false);
+  const customAudioUrl =
+    audio?.audioId === "custom" ? audio.customAudioUrl : undefined;
+  const audioId = audio?.audioId;
 
   useEffect(() => {
     return () => {
       bundleRef.current?.oscillators.forEach((oscillator) => oscillator.stop());
       void bundleRef.current?.context.close();
       bundleRef.current = null;
+      audioRef.current?.pause();
+      audioRef.current = null;
     };
   }, []);
 
-  function stopAudio() {
+  useEffect(() => {
+    function handleDuck(event: Event) {
+      const duck =
+        event instanceof CustomEvent &&
+        typeof event.detail?.duck === "boolean" &&
+        event.detail.duck;
+      const targetVolume = duck ? 0.18 : 0.55;
+
+      if (audioRef.current) {
+        audioRef.current.volume = targetVolume;
+      }
+
+      if (bundleRef.current) {
+        bundleRef.current.gain.gain.setTargetAtTime(
+          duck ? 0.012 : 0.035,
+          bundleRef.current.context.currentTime,
+          0.08,
+        );
+      }
+    }
+
+    window.addEventListener("giftstory:music-duck", handleDuck);
+    return () => window.removeEventListener("giftstory:music-duck", handleDuck);
+  }, []);
+
+  const stopAudio = useCallback(() => {
+    audioRef.current?.pause();
+    audioRef.current = null;
+
     if (bundleRef.current) {
       bundleRef.current.gain.gain.setTargetAtTime(
         0,
@@ -220,10 +270,39 @@ export function MusicControl() {
     } catch {
       // Ignore storage failures.
     }
-  }
+  }, []);
 
-  async function startAudio() {
-    const bundle = createAmbientAudio();
+  const startAudio = useCallback(async () => {
+    if (isPlaying) {
+      return;
+    }
+
+    if (customAudioUrl) {
+      const element = new Audio(customAudioUrl);
+      element.loop = true;
+      element.volume = 0.55;
+      audioRef.current = element;
+
+      try {
+        await element.play();
+        setIsPlaying(true);
+        setIsUnavailable(false);
+      } catch {
+        audioRef.current = null;
+        setIsUnavailable(true);
+        return;
+      }
+
+      try {
+        window.sessionStorage.setItem("giftstory:music-muted", "false");
+      } catch {
+        // Ignore storage failures.
+      }
+
+      return;
+    }
+
+    const bundle = createAmbientAudio(audioId);
 
     if (!bundle) {
       setIsUnavailable(true);
@@ -242,7 +321,35 @@ export function MusicControl() {
     } catch {
       // Ignore storage failures.
     }
-  }
+  }, [audioId, customAudioUrl, isPlaying]);
+
+  useEffect(() => {
+    let muted = false;
+
+    try {
+      muted = window.sessionStorage.getItem("giftstory:music-muted") === "true";
+    } catch {
+      muted = false;
+    }
+
+    if (muted || isPlaying) {
+      return;
+    }
+
+    const startOnce = () => {
+      void startAudio();
+      window.removeEventListener("pointerdown", startOnce);
+      window.removeEventListener("keydown", startOnce);
+    };
+
+    window.addEventListener("pointerdown", startOnce, { once: true });
+    window.addEventListener("keydown", startOnce, { once: true });
+
+    return () => {
+      window.removeEventListener("pointerdown", startOnce);
+      window.removeEventListener("keydown", startOnce);
+    };
+  }, [isPlaying, startAudio]);
 
   return (
     <button
@@ -252,7 +359,7 @@ export function MusicControl() {
           ? "Music is unavailable"
           : isPlaying
             ? "Mute ambient music"
-            : "Play ambient music"
+            : "Play soundtrack"
       }
       aria-pressed={isPlaying}
       className="fixed bottom-[max(0.9rem,env(safe-area-inset-bottom))] right-[max(0.9rem,env(safe-area-inset-right))] z-30 flex h-12 w-12 items-center justify-center rounded-full border border-[#b98536]/70 bg-[#09060b]/78 text-[#bca4ff] shadow-[0_0_24px_rgba(244,185,66,0.16)] backdrop-blur-md transition hover:border-[#ffd85a] hover:text-[#ffe680] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd85a]/80"

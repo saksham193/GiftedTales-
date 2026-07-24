@@ -38,7 +38,10 @@ export function OpeningSection({
       <StageKicker>
         {section.content.eyebrow ?? "Someone made this for you"}
       </StageKicker>
-      <StageTitle id={`${section.id}-title`} className="mt-4 max-w-5xl">
+      <StageTitle
+        id={`${section.id}-title`}
+        className="mt-4 max-w-5xl text-[clamp(2.65rem,8vw,5.2rem)]"
+      >
         {section.content.title}
       </StageTitle>
       <p className="mx-auto mt-6 max-w-2xl text-pretty text-base font-semibold leading-7 text-[#d8b87a] sm:text-lg">
@@ -55,7 +58,7 @@ export function OpeningSection({
           onContinue();
         }}
       >
-        {section.content.buttonLabel ?? "Begin"}
+        {section.content.buttonLabel ?? "Continue ✨"}
       </GoldButton>
     </StageFrame>
   );

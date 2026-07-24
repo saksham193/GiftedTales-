@@ -261,6 +261,7 @@ function CinemaMemories({
   const [touchStart, setTouchStart] = useState<{ x: number; y: number } | null>(
     null,
   );
+  const thumbnailRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeItem = items[activeIndex];
 
   useEffect(() => {
@@ -282,6 +283,14 @@ function CinemaMemories({
       image.src = next.imageUrl;
     }
   }, [activeIndex, items]);
+
+  useEffect(() => {
+    thumbnailRefs.current[activeIndex]?.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  }, [activeIndex, reducedMotion]);
 
   function go(delta: -1 | 1) {
     setActiveIndex((current) =>
@@ -346,8 +355,8 @@ function CinemaMemories({
     <div
       tabIndex={0}
       className={cn(
-        "w-full focus-visible:outline-none",
-        previewMode ? "mt-2" : "mt-7 max-w-md",
+        "mx-auto w-full focus-visible:outline-none",
+        previewMode ? "mt-2 max-w-[24rem]" : "mt-7 max-w-[36rem]",
       )}
       data-journey-no-swipe
       onKeyDown={handleKeyDown}
@@ -357,7 +366,7 @@ function CinemaMemories({
       }}
       onTouchEnd={handleTouchEnd}
     >
-      <div className="relative mx-auto w-full">
+      <div className="relative mx-auto w-full max-w-[24rem]">
         <ProjectorIllustration
           playing={playing}
           reducedMotion={reducedMotion}
@@ -382,7 +391,7 @@ function CinemaMemories({
         <button
           type="button"
           aria-label={`View full frame: ${activeItem.caption}`}
-          className="relative mx-auto mt-3 block w-[92%] rounded-md border-[0.45rem] border-[#120d0d] bg-black p-2 shadow-[0_18px_42px_rgba(0,0,0,0.42)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/55"
+          className="relative mx-auto mt-3 block w-full max-w-[27rem] rounded-md border-[0.45rem] border-[#120d0d] bg-black p-2 shadow-[0_18px_42px_rgba(0,0,0,0.42)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/55"
           onClick={(event) => onOpenFrame(activeIndex, event.currentTarget)}
           onDoubleClick={(event) => onOpenFrame(activeIndex, event.currentTarget)}
         >
@@ -428,19 +437,23 @@ function CinemaMemories({
         </RoundControl>
       </div>
 
-      <div className="mt-4 overflow-hidden">
-        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+      <div className="mx-auto mt-4 max-w-[27rem] overflow-hidden">
+        <div className="flex snap-x justify-start gap-2 overflow-x-auto pb-2 [scrollbar-width:thin] sm:justify-center">
           {items.map((item, index) => (
             <button
+              ref={(node) => {
+                thumbnailRefs.current[index] = node;
+              }}
               key={item.id}
               type="button"
               aria-label={`Select cinema frame ${index + 1}`}
               aria-pressed={index === activeIndex}
               onClick={() => setActiveIndex(index)}
               className={cn(
-                "relative h-14 w-20 shrink-0 border-2 border-[#4b3421] bg-[#130d0b] p-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd85a]/80",
-                "before:absolute before:inset-x-1 before:top-0 before:h-1 before:bg-[repeating-linear-gradient(90deg,#a68148_0,#a68148_4px,transparent_4px,transparent_10px)] after:absolute after:inset-x-1 after:bottom-0 after:h-1 after:bg-[repeating-linear-gradient(90deg,#a68148_0,#a68148_4px,transparent_4px,transparent_10px)]",
-                index === activeIndex && "border-[#ffd85a]",
+                "relative h-16 w-24 shrink-0 snap-center border-2 border-[#4b3421] bg-[#130d0b] p-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd85a]/80",
+                "before:absolute before:inset-x-1 before:top-0 before:h-1.5 before:bg-[repeating-linear-gradient(90deg,#a68148_0,#a68148_4px,transparent_4px,transparent_10px)] after:absolute after:inset-x-1 after:bottom-0 after:h-1.5 after:bg-[repeating-linear-gradient(90deg,#a68148_0,#a68148_4px,transparent_4px,transparent_10px)]",
+                index === activeIndex &&
+                  "border-[#ffd85a] shadow-[0_0_18px_rgba(255,216,90,0.32)]",
               )}
             >
               <img
@@ -452,7 +465,7 @@ function CinemaMemories({
           ))}
         </div>
       </div>
-      <p className="mt-3 text-[0.66rem] font-bold leading-4 text-[#c99755]">
+      <p className="mx-auto mt-3 max-w-sm text-center text-[0.66rem] font-bold leading-4 text-[#c99755]">
         {hint ??
           "Swipe the screen or drag the filmstrip, double-tap a frame to enlarge."}
       </p>

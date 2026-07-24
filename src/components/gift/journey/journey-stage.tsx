@@ -4,10 +4,12 @@ import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { renderGiftSection } from "@/components/gift/journey/section-registry";
+import type { GiftExperienceMode } from "@/components/gift/journey/journey-types";
 import type { GiftConfig, GiftSection } from "@/types/gift";
 
 interface JourneyStageProps {
   gift: GiftConfig;
+  mode: GiftExperienceMode;
   section: GiftSection;
   direction: 1 | -1;
   reducedMotion: boolean;
@@ -18,6 +20,7 @@ interface JourneyStageProps {
 
 export function JourneyStage({
   gift,
+  mode,
   section,
   direction,
   reducedMotion,
@@ -52,6 +55,7 @@ export function JourneyStage({
       >
         {renderGiftSection(section, {
           gift,
+          mode,
           isActive: true,
           reducedMotion,
           onComplete,

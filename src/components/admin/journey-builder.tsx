@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Calendar,
   Check,
+  Eye,
   Loader2,
   Plus,
   RotateCcw,
@@ -58,6 +59,7 @@ import { cn } from "@/lib/utils";
 
 type DraftPatch = Partial<BuilderDraft>;
 type SaveStatus = "idle" | "saving" | "saved" | "failed";
+type SaveDraftActionResult = Awaited<ReturnType<typeof saveGiftDraftAction>>;
 type UploadStatus =
   | "idle"
   | "validating"
@@ -71,6 +73,29 @@ type UploadState = {
   status: UploadStatus;
   error: string | null;
 };
+
+type SaveDraftOptions = {
+  finalStep?: boolean;
+  quiet?: boolean;
+  successMessage?: string;
+};
+
+type SaveQueueBatch = {
+  snapshot: BuilderDraft;
+  options?: SaveDraftOptions;
+  waiters: Array<(result: SaveDraftActionResult) => void>;
+};
+
+function mergeSaveOptions(
+  current: SaveDraftOptions | undefined,
+  next: SaveDraftOptions | undefined,
+): SaveDraftOptions {
+  return {
+    finalStep: Boolean(current?.finalStep || next?.finalStep),
+    quiet: Boolean(current?.quiet) && Boolean(next?.quiet),
+    successMessage: next?.successMessage ?? current?.successMessage,
+  };
+}
 
 type MediaTarget =
   | {
@@ -163,8 +188,12 @@ function normalizeWishes(wishes: WishDraft[]) {
 }
 
 function normalizeDraft(draft: BuilderDraft) {
+  const cloned = cloneDraft(draft);
+
   return {
-    ...cloneDraft(draft),
+    ...cloned,
+    pinEnabled: Boolean(cloned.pinEnabled),
+    pinConfigured: Boolean(cloned.pinConfigured),
     wishes: normalizeWishes(draft.wishes),
   };
 }
@@ -186,6 +215,26 @@ function revokeObjectUrl(value: string | undefined, knownUrls: Set<string>) {
 
 function uploadKeyFor(target: Pick<MediaTarget, "kind" | "clientKey">) {
   return `${target.kind}:${target.clientKey}`;
+}
+
+function uploadKeyForMedia(media: DraftMediaReference | undefined) {
+  if (!media) {
+    return undefined;
+  }
+
+  if (media.kind === "custom-audio") {
+    return "custom-audio:custom-audio";
+  }
+
+  if (media.kind === "puzzle-image") {
+    return "puzzle-image:puzzle";
+  }
+
+  if (media.kind === "surprise-image") {
+    return "surprise-image:surprise";
+  }
+
+  return undefined;
 }
 
 function isUploadBusy(uploadState: UploadState | undefined) {
@@ -244,6 +293,67 @@ function toSafeUploadMessage(error: unknown) {
   return "The upload failed. Please try again.";
 }
 
+class UploadFlowError extends Error {
+  stage: "prepare" | "storage" | "metadata" | "draft-attachment";
+
+  constructor(
+    message: string,
+    stage: "prepare" | "storage" | "metadata" | "draft-attachment",
+  ) {
+    super(message);
+    this.stage = stage;
+  }
+}
+
+function draftWithMedia(
+  draft: BuilderDraft,
+  target: MediaTarget,
+  media: DraftMediaReference,
+) {
+  const next = normalizeDraft(draft);
+
+  if (target.kind === "memory-image") {
+    return {
+      ...next,
+      createStatus: undefined,
+      memories: next.memories.map((memory) =>
+        memory.id === target.clientKey
+          ? {
+              ...memory,
+              media,
+              previewUrl: undefined,
+            }
+          : memory,
+      ),
+    };
+  }
+
+  if (target.kind === "puzzle-image") {
+    return {
+      ...next,
+      createStatus: undefined,
+      puzzleMedia: media,
+      puzzlePreviewUrl: undefined,
+    };
+  }
+
+  if (target.kind === "surprise-image") {
+    return {
+      ...next,
+      createStatus: undefined,
+      surpriseMedia: media,
+      surprisePreviewUrl: undefined,
+    };
+  }
+
+  return {
+    ...next,
+    createStatus: undefined,
+    customAudioMedia: media,
+    customAudioUrl: "",
+  };
+}
+
 function mergeMemory(
   memory: MemoryDraft,
   patch: Partial<MemoryDraft>,
@@ -288,12 +398,14 @@ export function JourneyBuilder({
   const [uploadStates, setUploadStates] = useState<Record<string, UploadState>>(
     {},
   );
-  const saveInFlightRef = useRef(false);
-  const saveQueuedRef = useRef(false);
+  const [isOpeningPreview, setIsOpeningPreview] = useState(false);
+  const pendingSaveRef = useRef<SaveQueueBatch | null>(null);
+  const saveWorkerRef = useRef<Promise<void> | null>(null);
   const mountedRef = useRef(false);
   const latestDraftRef = useRef(draft);
   const latestStepRef = useRef(stepIndex);
   const giftIdRef = useRef<string | null>(initialDraftId ?? null);
+  const routeReplacedRef = useRef(Boolean(initialDraftId));
   const objectUrlsRef = useRef(new Set<string>());
   const nextLocalIdRef = useRef(1);
   const uploadRetryRef = useRef(new Map<string, () => void>());
@@ -324,12 +436,55 @@ export function JourneyBuilder({
     }));
   }
 
+  function clearUploadIssue(key: string | undefined) {
+    if (!key) {
+      return;
+    }
+
+    uploadRetryRef.current.delete(key);
+    setUploadStates((current) => {
+      if (!current[key]) {
+        return current;
+      }
+
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+
   function retryUpload(key: string) {
     uploadRetryRef.current.get(key)?.();
   }
 
+  function hasBusyUpload() {
+    return (
+      activeUploadKeysRef.current.size > 0 ||
+      Object.values(uploadStates).some(isUploadBusy)
+    );
+  }
+
+  function hasFailedUpload() {
+    return Object.entries(uploadStates).some(
+      ([key, state]) => state.status === "error" && uploadRetryRef.current.has(key),
+    );
+  }
+
+  function commitDraftSnapshot(nextDraft: BuilderDraft) {
+    latestDraftRef.current = nextDraft;
+    setDraft(nextDraft);
+  }
+
+  function setTrackedDraft(updater: (current: BuilderDraft) => BuilderDraft) {
+    setDraft((current) => {
+      const next = updater(current);
+      latestDraftRef.current = next;
+      return next;
+    });
+  }
+
   function updateDraft(patch: DraftPatch) {
-    setDraft((current) => ({
+    setTrackedDraft((current) => ({
       ...current,
       ...patch,
       createStatus: patch.createStatus,
@@ -337,7 +492,7 @@ export function JourneyBuilder({
   }
 
   function updateMemory(id: string, patch: Partial<MemoryDraft>) {
-    setDraft((current) => ({
+    setTrackedDraft((current) => ({
       ...current,
       createStatus: undefined,
       memories: current.memories.map((memory) =>
@@ -347,7 +502,7 @@ export function JourneyBuilder({
   }
 
   function addMemory() {
-    setDraft((current) => ({
+    setTrackedDraft((current) => ({
       ...current,
       createStatus: undefined,
       memories: [
@@ -365,7 +520,7 @@ export function JourneyBuilder({
   }
 
   function removeMemory(id: string) {
-    setDraft((current) => ({
+    setTrackedDraft((current) => ({
       ...current,
       createStatus: undefined,
       memories:
@@ -419,7 +574,7 @@ export function JourneyBuilder({
   }, [draft, stepIndex]);
 
   function updateWish(wishId: string, value: string) {
-    setDraft((current) => ({
+    setTrackedDraft((current) => ({
       ...current,
       createStatus: undefined,
       wishes: normalizeWishes(current.wishes).map((wish) =>
@@ -429,7 +584,7 @@ export function JourneyBuilder({
   }
 
   function addWish() {
-    setDraft((current) => ({
+    setTrackedDraft((current) => ({
       ...current,
       createStatus: undefined,
       wishes: [
@@ -446,7 +601,7 @@ export function JourneyBuilder({
   }
 
   function removeWish(wishId: string) {
-    setDraft((current) => ({
+    setTrackedDraft((current) => ({
       ...current,
       createStatus: undefined,
       wishes:
@@ -472,14 +627,47 @@ export function JourneyBuilder({
     moveStep(-1);
   }
 
-  async function saveDraft(options?: { finalStep?: boolean; quiet?: boolean }) {
-    if (saveInFlightRef.current) {
-      saveQueuedRef.current = true;
-      return;
+  function applySavedDraftState(
+    saveResult: Extract<SaveDraftActionResult, { ok: true }>,
+    savedSnapshot: BuilderDraft,
+    options?: SaveDraftOptions,
+  ) {
+    giftIdRef.current = saveResult.giftId;
+    setLastSavedAt(saveResult.savedAt);
+
+    if (
+      savedSnapshot.pin.length === 4 &&
+      latestDraftRef.current.pin === savedSnapshot.pin
+    ) {
+      setTrackedDraft((current) => ({
+        ...current,
+        pin: "",
+        pinConfigured: current.pinEnabled,
+      }));
     }
 
-    saveInFlightRef.current = true;
+    setSaveStatus("saved");
+    setSaveMessage(
+      options?.successMessage ??
+        (options?.finalStep
+          ? "Draft saved. Publishing and public links arrive in Milestone 4.6."
+          : "Saved"),
+    );
 
+    if (!routeReplacedRef.current) {
+      routeReplacedRef.current = true;
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `/admin/gifts/${saveResult.giftId}/edit`,
+      );
+    }
+  }
+
+  async function performDraftSave(
+    snapshot: BuilderDraft,
+    options?: SaveDraftOptions,
+  ): Promise<SaveDraftActionResult> {
     if (!options?.quiet) {
       setSaveStatus("saving");
       setSaveMessage("Saving draft...");
@@ -487,45 +675,192 @@ export function JourneyBuilder({
 
     try {
       const currentGiftId = giftIdRef.current;
-      const result = await saveGiftDraftAction({
+      const saveResult = await saveGiftDraftAction({
         giftId: currentGiftId,
         draftStep: latestStepRef.current,
-        draft: draftForSave(latestDraftRef.current),
+        draft: draftForSave(snapshot),
       });
 
-      if (result.ok) {
-        giftIdRef.current = result.giftId;
-        setLastSavedAt(result.savedAt);
-        setSaveStatus("saved");
-        setSaveMessage(
-          options?.finalStep
-            ? "Draft saved. Publishing and public links arrive in Milestone 4.6."
-            : "Saved",
-        );
-
-        if (!currentGiftId) {
-          router.replace(`/admin/gifts/${result.giftId}/edit`);
+      if (saveResult.ok) {
+        const storedGiftId = giftIdRef.current;
+        if (
+          !storedGiftId ||
+          storedGiftId === currentGiftId ||
+          storedGiftId === saveResult.giftId
+        ) {
+          applySavedDraftState(saveResult, snapshot, options);
         }
       } else {
+        if (
+          saveResult.recoverableGiftId &&
+          (!giftIdRef.current || giftIdRef.current === currentGiftId)
+        ) {
+          giftIdRef.current = saveResult.recoverableGiftId;
+        }
         setSaveStatus("failed");
-        setSaveMessage(result.message);
+        setSaveMessage(saveResult.message);
       }
+
+      return saveResult;
     } catch {
+      const failedResult = {
+        ok: false as const,
+        message: "We could not save this draft. Please try again.",
+      };
       setSaveStatus("failed");
-      setSaveMessage("We could not save this draft. Please try again.");
-    } finally {
-      saveInFlightRef.current = false;
+      setSaveMessage(failedResult.message);
+      return failedResult;
+    }
+  }
+
+  async function drainSaveQueue() {
+    while (pendingSaveRef.current) {
+      const batch = pendingSaveRef.current;
+      pendingSaveRef.current = null;
+      const result = await performDraftSave(batch.snapshot, batch.options);
+      batch.waiters.forEach((resolve) => resolve(result));
+
+      if (pendingSaveRef.current) {
+        setSaveStatus("saving");
+        setSaveMessage("Saving latest changes...");
+      }
+    }
+  }
+
+  function ensureSaveWorker() {
+    if (saveWorkerRef.current) {
+      return;
     }
 
-    if (saveQueuedRef.current) {
-      saveQueuedRef.current = false;
-      void saveDraft({ quiet: true });
+    const worker = drainSaveQueue();
+    saveWorkerRef.current = worker;
+    void worker.finally(() => {
+      if (saveWorkerRef.current === worker) {
+        saveWorkerRef.current = null;
+      }
+
+      if (pendingSaveRef.current) {
+        ensureSaveWorker();
+      }
+    });
+  }
+
+  function saveDraftSnapshot(
+    snapshot: BuilderDraft,
+    options?: SaveDraftOptions,
+  ): Promise<SaveDraftActionResult> {
+    return new Promise((resolve) => {
+      if (pendingSaveRef.current) {
+        pendingSaveRef.current.snapshot = snapshot;
+        pendingSaveRef.current.options = mergeSaveOptions(
+          pendingSaveRef.current.options,
+          options,
+        );
+        pendingSaveRef.current.waiters.push(resolve);
+      } else {
+        pendingSaveRef.current = {
+          snapshot,
+          options,
+          waiters: [resolve],
+        };
+      }
+
+      ensureSaveWorker();
+    });
+  }
+
+  function saveDraft(options?: SaveDraftOptions) {
+    return saveDraftSnapshot(latestDraftRef.current, options);
+  }
+
+  async function previewFullJourney() {
+    if (isOpeningPreview) {
+      return;
+    }
+
+    if (hasBusyUpload()) {
+      setSaveStatus("failed");
+      setSaveMessage("Wait for the active upload to finish before previewing.");
+      return;
+    }
+
+    if (hasFailedUpload()) {
+      setSaveStatus("failed");
+      setSaveMessage("Resolve the failed upload before opening the full preview.");
+      return;
+    }
+
+    setIsOpeningPreview(true);
+    setSaveStatus("saving");
+    setSaveMessage("Saving before preview...");
+
+    const result = await saveDraft();
+
+    if (result.ok) {
+      router.push(`/admin/gifts/${result.giftId}/preview`);
+      return;
+    }
+
+    setIsOpeningPreview(false);
+  }
+
+  async function attachFinalizedMedia(
+    uploadKey: string,
+    target: MediaTarget,
+    media: DraftMediaReference,
+  ) {
+    const startedTracking = !activeUploadKeysRef.current.has(uploadKey);
+
+    if (startedTracking) {
+      activeUploadKeysRef.current.add(uploadKey);
+    }
+
+    try {
+      setUploadState(uploadKey, { status: "saving", error: null });
+      setSaveStatus("saving");
+      setSaveMessage("Saving uploaded media to draft...");
+
+      const nextDraft = draftWithMedia(latestDraftRef.current, target, media);
+      commitDraftSnapshot(nextDraft);
+      target.applyPreview?.(undefined);
+
+      const saved = await saveDraftSnapshot(nextDraft, {
+        quiet: true,
+        successMessage: "Uploaded and saved",
+      });
+
+      if (!saved.ok) {
+        uploadRetryRef.current.set(uploadKey, () => {
+          void attachFinalizedMedia(uploadKey, target, media);
+        });
+        throw new UploadFlowError(
+          saved.message,
+          "draft-attachment",
+        );
+      }
+
+      if (target.oldMedia && target.oldMedia.id !== media.id && giftIdRef.current) {
+        await removeGiftMediaAction({
+          giftId: giftIdRef.current,
+          mediaId: target.oldMedia.id,
+        });
+      }
+
+      uploadRetryRef.current.delete(uploadKey);
+      setUploadState(uploadKey, { status: "success", error: null });
+      setSaveStatus("saved");
+      setSaveMessage("Uploaded and saved");
+    } finally {
+      if (startedTracking) {
+        activeUploadKeysRef.current.delete(uploadKey);
+      }
     }
   }
 
   async function uploadMedia(file: File, target: MediaTarget) {
     const uploadKey = uploadKeyFor(target);
     let objectUrl: string | undefined;
+    let finalizedMedia: DraftMediaReference | undefined;
 
     uploadRetryRef.current.set(uploadKey, () => {
       void uploadMedia(file, target);
@@ -547,14 +882,19 @@ export function JourneyBuilder({
       objectUrlsRef.current.add(objectUrl);
       target.applyPreview?.(objectUrl);
 
-      const previousGiftId = giftIdRef.current;
       setUploadState(uploadKey, { status: "saving", error: null });
       setSaveMessage("Saving draft before upload...");
+      const persisted = await saveDraft({
+        quiet: true,
+        successMessage: "Draft ready for upload",
+      });
+
+      if (!persisted.ok) {
+        throw new UploadFlowError(persisted.message, "prepare");
+      }
 
       const requested = await requestMediaUploadAction({
-        giftId: giftIdRef.current,
-        draftStep: latestStepRef.current,
-        draft: draftForSave(latestDraftRef.current),
+        giftId: persisted.giftId,
         media: {
           kind: target.kind,
           clientKey: target.clientKey,
@@ -566,13 +906,7 @@ export function JourneyBuilder({
       });
 
       if (!requested.ok) {
-        throw new Error(requested.message);
-      }
-
-      giftIdRef.current = requested.giftId;
-
-      if (!previousGiftId) {
-        router.replace(`/admin/gifts/${requested.giftId}/edit`);
+        throw new UploadFlowError(requested.message, "prepare");
       }
 
       setUploadState(uploadKey, { status: "uploading", error: null });
@@ -587,15 +921,13 @@ export function JourneyBuilder({
         });
 
       if (uploadError) {
-        throw new Error("The upload failed. Please try again.");
+        throw new UploadFlowError("The upload failed. Please try again.", "storage");
       }
 
       setUploadState(uploadKey, { status: "finalizing", error: null });
       setSaveMessage("Finalizing upload...");
       const finalized = await finalizeMediaUploadAction({
         giftId: requested.giftId,
-        draftStep: latestStepRef.current,
-        draft: draftForSave(latestDraftRef.current),
         media: {
           id: requested.media.id,
           kind: target.kind,
@@ -609,21 +941,29 @@ export function JourneyBuilder({
       });
 
       if (!finalized.ok) {
-        throw new Error(finalized.message);
+        throw new UploadFlowError(finalized.message, "metadata");
       }
 
+      finalizedMedia = finalized.media;
+      await attachFinalizedMedia(uploadKey, target, finalized.media);
       target.applyMedia(finalized.media);
       target.applyPreview?.(undefined);
       revokeObjectUrl(objectUrl, objectUrlsRef.current);
       objectUrl = undefined;
-      uploadRetryRef.current.delete(uploadKey);
-      setUploadState(uploadKey, { status: "success", error: null });
-      setSaveStatus("saved");
-      setSaveMessage("Uploaded and saved");
     } catch (error) {
       target.applyPreview?.(undefined);
       revokeObjectUrl(objectUrl, objectUrlsRef.current);
       objectUrl = undefined;
+      if (
+        finalizedMedia &&
+        error instanceof UploadFlowError &&
+        error.stage === "draft-attachment"
+      ) {
+        const retryMedia = finalizedMedia;
+        uploadRetryRef.current.set(uploadKey, () => {
+          void attachFinalizedMedia(uploadKey, target, retryMedia);
+        });
+      }
       const message = toSafeUploadMessage(error);
       setUploadState(uploadKey, { status: "error", error: message });
       setSaveStatus("failed");
@@ -635,7 +975,13 @@ export function JourneyBuilder({
     }
   }
 
-  async function removeMedia(media: DraftMediaReference | undefined, apply: () => void) {
+  async function removeMedia(
+    media: DraftMediaReference | undefined,
+    apply: () => void,
+    uploadKey?: string,
+  ) {
+    clearUploadIssue(uploadKey ?? uploadKeyForMedia(media));
+
     if (!giftIdRef.current || !media) {
       apply();
       return;
@@ -680,6 +1026,7 @@ export function JourneyBuilder({
             removeMedia={removeMedia}
             uploadStates={uploadStates}
             retryUpload={retryUpload}
+            clearUploadIssue={clearUploadIssue}
           />
         );
       case "memories":
@@ -694,6 +1041,7 @@ export function JourneyBuilder({
             removeMedia={removeMedia}
             uploadStates={uploadStates}
             retryUpload={retryUpload}
+            clearUploadIssue={clearUploadIssue}
           />
         );
       case "game":
@@ -705,6 +1053,7 @@ export function JourneyBuilder({
             removeMedia={removeMedia}
             uploadStates={uploadStates}
             retryUpload={retryUpload}
+            clearUploadIssue={clearUploadIssue}
           />
         );
       case "wishes":
@@ -725,6 +1074,7 @@ export function JourneyBuilder({
             removeMedia={removeMedia}
             uploadStates={uploadStates}
             retryUpload={retryUpload}
+            clearUploadIssue={clearUploadIssue}
           />
         );
       case "letter":
@@ -820,6 +1170,20 @@ export function JourneyBuilder({
           </div>
 
           <div className="flex items-center justify-start gap-3 md:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isOpeningPreview}
+              onClick={() => void previewFullJourney()}
+              className="h-12 rounded-full border-[#b98536]/45 bg-[#1a0d16]/78 px-5 text-sm font-black text-[#ffe680] hover:border-[#ffd85a] hover:bg-[#24101e] hover:text-white disabled:opacity-55"
+            >
+              {isOpeningPreview ? (
+                <Loader2 aria-hidden className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Eye aria-hidden className="mr-2 h-4 w-4" />
+              )}
+              Preview full journey
+            </Button>
             {stepIndex === builderSteps.length - 1 ? (
               <>
                 <Button
@@ -978,13 +1342,49 @@ function RecipientStep({
           </div>
         </FieldShell>
         <FieldShell id="pin" label="Secret PIN (4 digits)">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+            <div>
+              <p className="text-sm font-black text-white">Require a PIN</p>
+              <p className="text-xs font-semibold text-[#8f8299]">
+                {draft.pinConfigured && draft.pinEnabled
+                  ? "A saved PIN is active. Enter a new one to change it."
+                  : "Turn this on to lock the recipient journey."}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-pressed={draft.pinEnabled}
+              onClick={() =>
+                updateDraft({
+                  pinEnabled: !draft.pinEnabled,
+                  pin: "",
+                  pinConfigured: draft.pinEnabled ? false : draft.pinConfigured,
+                })
+              }
+              className={cn(
+                "inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6aaa]",
+                draft.pinEnabled
+                  ? "border-[#ff6aaa]/60 bg-[#ec1983]/25 text-[#ffd7eb]"
+                  : "border-white/14 bg-white/7 text-[#bdb1c4]",
+              )}
+            >
+              {draft.pinEnabled ? "Enabled" : "Disabled"}
+            </button>
+          </div>
           <Input
             id="pin"
             inputMode="numeric"
+            disabled={!draft.pinEnabled}
             value={draft.pin}
             maxLength={4}
+            placeholder={
+              draft.pinConfigured && draft.pinEnabled ? "PIN already set" : "1901"
+            }
             onChange={(event) =>
-              updateDraft({ pin: event.target.value.replace(/\D/g, "").slice(0, 4) })
+              updateDraft({
+                pin: event.target.value.replace(/\D/g, "").slice(0, 4),
+                pinConfigured: false,
+              })
             }
             className={inputClassName}
           />
@@ -1146,6 +1546,7 @@ function MoodStep({
   removeMedia,
   uploadStates,
   retryUpload,
+  clearUploadIssue,
 }: {
   draft: BuilderDraft;
   updateDraft: (patch: DraftPatch) => void;
@@ -1153,9 +1554,11 @@ function MoodStep({
   removeMedia: (
     media: DraftMediaReference | undefined,
     apply: () => void,
+    uploadKey?: string,
   ) => Promise<void>;
   uploadStates: Record<string, UploadState>;
   retryUpload: (key: string) => void;
+  clearUploadIssue: (key: string | undefined) => void;
 }) {
   const customAudioUploadKey = "custom-audio:custom-audio";
 
@@ -1186,9 +1589,13 @@ function MoodStep({
               id="custom-song-url"
               value={draft.customAudioUrl}
               placeholder="/audio/your-song.mp3"
-              onChange={(event) =>
-                updateDraft({ customAudioUrl: event.target.value })
-              }
+              onChange={(event) => {
+                clearUploadIssue(customAudioUploadKey);
+                updateDraft({
+                  customAudioUrl: event.target.value,
+                  customAudioMedia: undefined,
+                });
+              }}
               className={inputClassName}
             />
           </FieldShell>
@@ -1217,6 +1624,7 @@ function MoodStep({
               onRemove={() =>
                 void removeMedia(draft.customAudioMedia, () =>
                   updateDraft({ customAudioMedia: undefined }),
+                  customAudioUploadKey,
                 )
               }
             />
@@ -1243,6 +1651,7 @@ function MemoriesStep({
   removeMedia,
   uploadStates,
   retryUpload,
+  clearUploadIssue,
 }: {
   draft: BuilderDraft;
   updateDraft: (patch: DraftPatch) => void;
@@ -1253,9 +1662,11 @@ function MemoriesStep({
   removeMedia: (
     media: DraftMediaReference | undefined,
     apply: () => void,
+    uploadKey?: string,
   ) => Promise<void>;
   uploadStates: Record<string, UploadState>;
   retryUpload: (key: string) => void;
+  clearUploadIssue: (key: string | undefined) => void;
 }) {
   return (
     <div className="max-w-[48rem] space-y-6">
@@ -1290,7 +1701,11 @@ function MemoriesStep({
                 disabled={draft.memories.length === 1}
                 onClick={() => {
                   if (memory.media) {
-                    void removeMedia(memory.media, () => removeMemory(memory.id));
+                    void removeMedia(
+                      memory.media,
+                      () => removeMemory(memory.id),
+                      `memory-image:${memory.id}`,
+                    );
                   } else {
                     removeMemory(memory.id);
                   }
@@ -1316,12 +1731,13 @@ function MemoriesStep({
               <Input
                 id={`memory-image-${memory.id}`}
                 value={memory.imageUrl}
-                onChange={(event) =>
+                onChange={(event) => {
+                  clearUploadIssue(`memory-image:${memory.id}`);
                   updateMemory(memory.id, {
                     imageUrl: event.target.value,
                     media: undefined,
-                  })
-                }
+                  });
+                }}
                 className={inputClassName}
               />
             </FieldShell>
@@ -1362,11 +1778,14 @@ function MemoriesStep({
                 <UploadedMediaNote
                   label={memory.media.originalFilename ?? "Image saved"}
                   onRemove={() =>
-                    void removeMedia(memory.media, () =>
-                      updateMemory(memory.id, {
-                        media: undefined,
-                        previewUrl: undefined,
-                      }),
+                    void removeMedia(
+                      memory.media,
+                      () =>
+                        updateMemory(memory.id, {
+                          media: undefined,
+                          previewUrl: undefined,
+                        }),
+                      `memory-image:${memory.id}`,
                     )
                   }
                 />
@@ -1396,6 +1815,7 @@ function GameStep({
   removeMedia,
   uploadStates,
   retryUpload,
+  clearUploadIssue,
 }: {
   draft: BuilderDraft;
   updateDraft: (patch: DraftPatch) => void;
@@ -1403,9 +1823,11 @@ function GameStep({
   removeMedia: (
     media: DraftMediaReference | undefined,
     apply: () => void,
+    uploadKey?: string,
   ) => Promise<void>;
   uploadStates: Record<string, UploadState>;
   retryUpload: (key: string) => void;
+  clearUploadIssue: (key: string | undefined) => void;
 }) {
   const puzzleUploadKey = "puzzle-image:puzzle";
 
@@ -1432,12 +1854,13 @@ function GameStep({
             <Input
               id="puzzle-image"
               value={draft.puzzleImageUrl}
-              onChange={(event) =>
+              onChange={(event) => {
+                clearUploadIssue(puzzleUploadKey);
                 updateDraft({
                   puzzleImageUrl: event.target.value,
                   puzzleMedia: undefined,
-                })
-              }
+                });
+              }}
               className={inputClassName}
             />
           </FieldShell>
@@ -1483,6 +1906,7 @@ function GameStep({
                       puzzleMedia: undefined,
                       puzzlePreviewUrl: undefined,
                     }),
+                    puzzleUploadKey,
                   )
                 }
               />
@@ -1559,6 +1983,7 @@ function SurpriseStep({
   removeMedia,
   uploadStates,
   retryUpload,
+  clearUploadIssue,
 }: {
   draft: BuilderDraft;
   updateDraft: (patch: DraftPatch) => void;
@@ -1566,9 +1991,11 @@ function SurpriseStep({
   removeMedia: (
     media: DraftMediaReference | undefined,
     apply: () => void,
+    uploadKey?: string,
   ) => Promise<void>;
   uploadStates: Record<string, UploadState>;
   retryUpload: (key: string) => void;
+  clearUploadIssue: (key: string | undefined) => void;
 }) {
   const surpriseUploadKey = "surprise-image:surprise";
 
@@ -1594,12 +2021,13 @@ function SurpriseStep({
         <Input
           id="surprise-image"
           value={draft.surpriseImageUrl}
-          onChange={(event) =>
+          onChange={(event) => {
+            clearUploadIssue(surpriseUploadKey);
             updateDraft({
               surpriseImageUrl: event.target.value,
               surpriseMedia: undefined,
-            })
-          }
+            });
+          }}
           className={inputClassName}
         />
       </FieldShell>
@@ -1640,11 +2068,14 @@ function SurpriseStep({
           <UploadedMediaNote
             label={draft.surpriseMedia.originalFilename ?? "Reveal image saved"}
             onRemove={() =>
-              void removeMedia(draft.surpriseMedia, () =>
-                updateDraft({
-                  surpriseMedia: undefined,
-                  surprisePreviewUrl: undefined,
-                }),
+              void removeMedia(
+                draft.surpriseMedia,
+                () =>
+                  updateDraft({
+                    surpriseMedia: undefined,
+                    surprisePreviewUrl: undefined,
+                  }),
+                surpriseUploadKey,
               )
             }
           />

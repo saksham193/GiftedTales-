@@ -59,12 +59,21 @@ export function ScratchCardSection({
         onPointerCancel={() => setIsScratching(false)}
       >
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_40%_20%,rgba(255,255,255,0.24),transparent_34%),linear-gradient(135deg,#14235e,#463ba0_42%,#102338)] p-5 text-center">
-          <h2 className="text-3xl font-black text-white">
-            {section.content.hiddenTitle}
-          </h2>
-          <p className="mt-3 max-w-xs text-sm font-bold leading-6 text-[#dbeafe]">
-            {section.content.hiddenMessage}
-          </p>
+          {section.content.imageUrl ? (
+            <div
+              aria-hidden
+              className="absolute inset-0 bg-cover bg-center opacity-42"
+              style={{ backgroundImage: `url(${section.content.imageUrl})` }}
+            />
+          ) : null}
+          <div className="relative rounded-2xl bg-black/34 px-4 py-3 backdrop-blur-sm">
+            <h2 className="text-3xl font-black text-white">
+              {section.content.hiddenTitle}
+            </h2>
+            <p className="mt-3 max-w-xs text-sm font-bold leading-6 text-[#dbeafe]">
+              {section.content.hiddenMessage}
+            </p>
+          </div>
         </div>
         <motion.div
           aria-hidden={revealed}

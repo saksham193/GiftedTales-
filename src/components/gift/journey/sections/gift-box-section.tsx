@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
-import { motion } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent } from "react";
+import { Heart } from "lucide-react";
+import { motion, useSpring } from "motion/react";
 
 import type { GiftSectionComponentProps } from "@/components/gift/journey/journey-types";
 import {
@@ -36,12 +37,73 @@ export function GiftBoxSection({
   onContinue,
 }: GiftSectionComponentProps<GiftBoxGiftSection>) {
   const [isOpen, setIsOpen] = useState(reducedMotion);
+  const rotateX = useSpring(0, { stiffness: 180, damping: 18, mass: 0.45 });
+  const rotateY = useSpring(0, { stiffness: 180, damping: 18, mass: 0.45 });
+  const lift = useSpring(0, { stiffness: 180, damping: 18, mass: 0.45 });
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerMovedRef = useRef(false);
+  const revealWishes = useMemo(
+    () =>
+      (section.content.wishes ?? [])
+        .map((wish) => wish.message.trim())
+        .filter(Boolean)
+        .slice(0, 3),
+    [section.content.wishes],
+  );
+  const primaryWish = revealWishes[0] ?? "Made with love, just for you";
 
   useEffect(() => {
     if (isOpen) {
       onComplete();
     }
   }, [isOpen, onComplete]);
+
+  function resetTilt() {
+    rotateX.set(0);
+    rotateY.set(0);
+    lift.set(0);
+    pointerStartRef.current = null;
+    pointerMovedRef.current = false;
+  }
+
+  function settleTilt() {
+    rotateX.set(0);
+    rotateY.set(0);
+    lift.set(0);
+    pointerStartRef.current = null;
+  }
+
+  function updateTilt(event: PointerEvent<HTMLButtonElement>) {
+    if (reducedMotion || isOpen) {
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    const clamp = (value: number) => Math.max(-13, Math.min(13, value));
+
+    rotateX.set(clamp(y * -22));
+    rotateY.set(clamp(x * 22));
+    lift.set(-5);
+
+    if (pointerStartRef.current) {
+      const moved =
+        Math.abs(event.clientX - pointerStartRef.current.x) +
+        Math.abs(event.clientY - pointerStartRef.current.y);
+      pointerMovedRef.current = pointerMovedRef.current || moved > 10;
+    }
+  }
+
+  function openGift() {
+    if (isOpen || pointerMovedRef.current) {
+      pointerMovedRef.current = false;
+      return;
+    }
+
+    resetTilt();
+    setIsOpen(true);
+  }
 
   return (
     <StageFrame
@@ -55,18 +117,36 @@ export function GiftBoxSection({
       >
         {section.content.title}
       </StageTitle>
-      <p className="mx-auto mt-4 max-w-md text-pretty font-bold leading-7 text-[#c99755]">
-        {section.content.instruction ?? "Tap the gift box to open it."}
-      </p>
+      {!isOpen ? (
+        <p className="mx-auto mt-4 max-w-md text-pretty font-bold leading-7 text-[#c99755]">
+          {section.content.instruction ?? "Tap the gift box to open it."}
+        </p>
+      ) : null}
 
       <motion.button
         type="button"
-        className="group relative mx-auto mt-5 block h-[19rem] w-[min(82vw,22rem)] touch-manipulation rounded-[2rem] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/70 disabled:cursor-default sm:mt-7 sm:h-[21rem]"
-        aria-label="Open the gift box"
+        className="group relative mx-auto mt-5 block h-[19rem] w-[min(82vw,22rem)] touch-none rounded-[2rem] [perspective:900px] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/70 disabled:cursor-default sm:mt-7 sm:h-[21rem]"
+        aria-label="Open the surprise gift"
         aria-pressed={isOpen}
-        onClick={() => setIsOpen(true)}
+        onClick={openGift}
         disabled={isOpen}
         data-journey-no-swipe
+        onPointerDown={(event) => {
+          if (reducedMotion || isOpen) {
+            return;
+          }
+
+          pointerStartRef.current = { x: event.clientX, y: event.clientY };
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={updateTilt}
+        onPointerUp={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+            event.currentTarget.releasePointerCapture(event.pointerId);
+          }
+          settleTilt();
+        }}
+        onPointerLeave={resetTilt}
         whileHover={reducedMotion || isOpen ? undefined : { y: -5, scale: 1.015 }}
         whileTap={reducedMotion || isOpen ? undefined : { scale: 0.985 }}
         animate={
@@ -75,6 +155,12 @@ export function GiftBoxSection({
             : undefined
         }
         transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+        style={{
+          rotateX,
+          rotateY,
+          y: lift,
+          transformStyle: "preserve-3d",
+        }}
       >
         <span
           aria-hidden
@@ -214,13 +300,13 @@ export function GiftBoxSection({
         {isOpen ? (
           <motion.span
             aria-hidden
-            className="absolute inset-0 z-[75] flex items-center justify-center text-[#ffd85a]"
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.72 }}
-            animate={{ opacity: 1, scale: 1 }}
+            className="absolute inset-0 z-[75] flex items-center justify-center text-[#ff6aa8]"
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.72, y: 38 }}
+            animate={{ opacity: 1, scale: 1, y: -18 }}
             transition={{ duration: reducedMotion ? 0 : 0.45, delay: reducedMotion ? 0 : 0.22 }}
           >
-            <span className="absolute h-28 w-28 rounded-full bg-[#ffd85a]/34 blur-2xl" />
-            <Sparkles className="relative h-16 w-16 drop-shadow-[0_0_22px_rgba(255,216,90,0.8)]" />
+            <span className="absolute h-32 w-32 rounded-full bg-[#ffd85a]/28 blur-2xl" />
+            <Heart className="relative h-16 w-16 fill-current drop-shadow-[0_0_22px_rgba(255,105,168,0.8)]" />
           </motion.span>
         ) : null}
       </motion.button>
@@ -236,6 +322,24 @@ export function GiftBoxSection({
             {section.content.revealTitle ?? "For someone special"}
           </h3>
           <p className="mx-auto mt-3 max-w-md text-pretty font-semibold leading-7 text-[#d8b87a]">
+            {primaryWish}
+          </p>
+          {revealWishes.length > 1 ? (
+            <div className="mt-4 flex flex-col gap-2" aria-label="Revealed wishes">
+              {revealWishes.slice(1).map((wish, index) => (
+                <motion.p
+                  key={wish}
+                  className="rounded-full border border-[#b98536]/45 bg-[#2a0b14]/72 px-4 py-2 text-sm font-bold text-[#ffe8a6]"
+                  initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.18 + index * 0.12 }}
+                >
+                  {wish}
+                </motion.p>
+              ))}
+            </div>
+          ) : null}
+          <p className="mx-auto mt-4 max-w-md text-pretty text-sm font-semibold leading-6 text-[#b98b4a]">
             {section.content.revealMessage}
           </p>
           <GoldButton type="button" className="mt-6" onClick={onContinue}>

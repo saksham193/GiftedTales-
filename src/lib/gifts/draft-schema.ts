@@ -97,6 +97,8 @@ export const journeyBuilderDraftSchema = z
   .object({
     recipientName: nonEmptyText(150),
     birthday: text(32),
+    pinEnabled: z.boolean().default(false),
+    pinConfigured: z.boolean().default(false),
     pin: z.string().trim().regex(/^\d{0,4}$/).default(""),
     pinHint: text(120),
     themeId: z.enum([
@@ -152,9 +154,7 @@ export const saveGiftDraftInputSchema = z
 
 export const mediaUploadRequestSchema = z
   .object({
-    giftId: z.string().uuid().nullable().optional(),
-    draftStep: z.number().int().min(0).max(10),
-    draft: journeyBuilderDraftSchema,
+    giftId: z.string().uuid(),
     media: z
       .object({
         kind: z.enum(draftMediaKinds),
@@ -171,8 +171,6 @@ export const mediaUploadRequestSchema = z
 export const finalizeMediaUploadInputSchema = z
   .object({
     giftId: z.string().uuid(),
-    draftStep: z.number().int().min(0).max(10),
-    draft: journeyBuilderDraftSchema,
     media: z
       .object({
         id: z.string().uuid(),

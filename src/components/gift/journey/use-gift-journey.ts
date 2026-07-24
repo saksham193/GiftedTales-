@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
   clearJourneySnapshot,
+  getJourneyStorageKey,
   readJourneySnapshot,
   writeJourneySnapshot,
 } from "@/components/gift/journey/journey-storage";
@@ -32,10 +33,11 @@ function clampIndex(index: number, length: number) {
   return Math.min(Math.max(index, 0), Math.max(length - 1, 0));
 }
 
-export function useGiftJourney(gift: GiftConfig): [
-  GiftJourneyState,
-  GiftJourneyActions,
-] {
+export function useGiftJourney(
+  gift: GiftConfig,
+  options: { progressKey?: string } = {},
+): [GiftJourneyState, GiftJourneyActions] {
+  const progressKey = options.progressKey ?? getJourneyStorageKey(gift.id);
   const sections = useMemo(
     () =>
       gift.sections
@@ -51,7 +53,7 @@ export function useGiftJourney(gift: GiftConfig): [
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      const snapshot = readJourneySnapshot(gift.id);
+      const snapshot = readJourneySnapshot(progressKey);
       const ids = new Set(sections.map((section) => section.id));
 
       if (snapshot) {
@@ -73,7 +75,7 @@ export function useGiftJourney(gift: GiftConfig): [
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [gift.id, sections]);
+  }, [progressKey, sections]);
 
   const currentSection = sections[currentIndex] ?? sections[0];
   const currentSectionId = currentSection?.id ?? "";
@@ -84,11 +86,11 @@ export function useGiftJourney(gift: GiftConfig): [
       return;
     }
 
-    writeJourneySnapshot(gift.id, {
+    writeJourneySnapshot(progressKey, {
       currentSectionId,
       completedSectionIds,
     });
-  }, [completedSectionIds, currentSectionId, gift.id, isRestored]);
+  }, [completedSectionIds, currentSectionId, isRestored, progressKey]);
 
   const completeCurrent = useCallback(() => {
     if (!currentSectionId) {
@@ -118,11 +120,11 @@ export function useGiftJourney(gift: GiftConfig): [
   }, [sections.length]);
 
   const restart = useCallback(() => {
-    clearJourneySnapshot(gift.id);
+    clearJourneySnapshot(progressKey);
     setDirection(-1);
     setCompletedSectionIds([]);
     setCurrentIndex(0);
-  }, [gift.id]);
+  }, [progressKey]);
 
   return [
     {

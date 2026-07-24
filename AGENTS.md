@@ -2,7 +2,7 @@
 
 ## Current Milestone
 
-Milestone 4.3 + 4.4 - Persistent Gift Drafts and Secure Media Uploads.
+Milestone 4.5 - Real Database-Backed Draft Preview.
 
 ## Architecture
 
@@ -39,6 +39,13 @@ Milestone 4.3 + 4.4 - Persistent Gift Drafts and Secure Media Uploads.
 - Publish behavior remains disabled until Milestone 4.6.
 - No service-role key is allowed.
 - Media replacement must not delete the old file before safe save.
+- Full preview must load saved database content, not local builder state.
+- Full preview must reuse the public journey engine.
+- Draft preview must remain owner-only and must not create a public slug.
+- Signed preview URLs must remain temporary and must never be persisted.
+- Preview progress must be separate from public gift progress.
+- The builder must save successfully before navigating to full preview.
+- Publishing remains disabled until Milestone 4.6.
 
 ## Local Configuration
 

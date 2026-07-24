@@ -9,21 +9,29 @@ import {
   StageFrame,
   StageKicker,
 } from "@/components/gift/journey/journey-visuals";
+import { verifyGiftPinAction } from "@/lib/gifts/pin-actions";
 import type { PinGiftSection } from "@/types/gift";
 
 const keypad = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 
 export function PinSection({
+  gift,
   section,
+  mode,
   reducedMotion,
   onComplete,
   onContinue,
 }: GiftSectionComponentProps<PinGiftSection>) {
   const [entered, setEntered] = useState("");
-  const [status, setStatus] = useState<"idle" | "error" | "success">("idle");
+  const [status, setStatus] = useState<
+    "idle" | "checking" | "error" | "success"
+  >("idle");
   const [clock, setClock] = useState("22:24");
   const unlockTimerRef = useRef<number | null>(null);
   const errorTimerRef = useRef<number | null>(null);
+  const verifyingRef = useRef(false);
+  const retryLockedRef = useRef(false);
+  const pinLength = section.content.pinLength ?? gift.security?.pinLength ?? 4;
 
   useEffect(() => {
     const updateClock = () => {
@@ -55,28 +63,33 @@ export function PinSection({
   );
 
   const dots = useMemo(
-    () => Array.from({ length: section.content.demoPin.length }),
-    [section.content.demoPin.length],
+    () => Array.from({ length: pinLength }),
+    [pinLength],
   );
 
-  function addDigit(digit: string) {
-    if (status === "success") {
+  async function verifyEnteredPin(pin: string) {
+    if (verifyingRef.current || status === "success") {
       return;
     }
 
-    const next =
-      entered.length >= section.content.demoPin.length
-        ? entered
-        : `${entered}${digit}`;
+    verifyingRef.current = true;
+    setStatus("checking");
 
-    setEntered(next);
+    const isLegacyDemoSuccess =
+      gift.slug === "demo-birthday" &&
+      Boolean(section.content.legacyDemoPin) &&
+      pin === section.content.legacyDemoPin;
+    const result = isLegacyDemoSuccess
+      ? { ok: true }
+      : await verifyGiftPinAction({
+          giftId: gift.id,
+          pin,
+          context: mode.type === "draft-preview" ? "draft-preview" : "public",
+        });
 
-    if (next.length !== section.content.demoPin.length) {
-      setStatus("idle");
-      return;
-    }
+    verifyingRef.current = false;
 
-    if (next === section.content.demoPin) {
+    if (result.ok) {
       setStatus("success");
       onComplete();
       unlockTimerRef.current = window.setTimeout(
@@ -86,15 +99,34 @@ export function PinSection({
       return;
     }
 
+    retryLockedRef.current = true;
     setStatus("error");
     errorTimerRef.current = window.setTimeout(() => {
+      retryLockedRef.current = false;
       setEntered("");
       setStatus("idle");
-    }, 560);
+    }, 620);
+  }
+
+  function addDigit(digit: string) {
+    if (status === "success" || status === "checking" || retryLockedRef.current) {
+      return;
+    }
+
+    const next = entered.length >= pinLength ? entered : `${entered}${digit}`;
+
+    setEntered(next);
+
+    if (next.length !== pinLength) {
+      setStatus("idle");
+      return;
+    }
+
+    void verifyEnteredPin(next);
   }
 
   function deleteDigit() {
-    if (status === "success") {
+    if (status === "success" || status === "checking") {
       return;
     }
 
@@ -109,6 +141,12 @@ export function PinSection({
         animate={status === "error" && !reducedMotion ? { x: [0, -10, 10, -6, 6, 0] } : undefined}
         transition={{ duration: 0.34 }}
         data-journey-no-swipe
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && entered.length === pinLength) {
+            event.preventDefault();
+            void verifyEnteredPin(entered);
+          }
+        }}
       >
         <p className="text-6xl font-black leading-none text-white drop-shadow-[0_0_24px_rgba(255,255,255,0.14)]">
           {clock}
@@ -129,9 +167,9 @@ export function PinSection({
             {section.content.subtitle}
           </p>
         ) : null}
-        {section.content.showDemoPin ? (
+        {section.content.showDemoPin && section.content.legacyDemoPin ? (
           <p className="mx-auto mt-4 inline-flex rounded-full border border-[#b98536]/70 px-4 py-2 text-sm font-black text-[#fff1c2]">
-            Demo PIN: {section.content.demoPin}
+            Demo PIN: {section.content.legacyDemoPin}
           </p>
         ) : null}
         <div className="mt-5 flex justify-center gap-4" aria-label="PIN entry">
@@ -149,6 +187,8 @@ export function PinSection({
         <p className="mt-4 min-h-6 text-sm font-bold text-[#ff9cc3]" aria-live="polite">
           {status === "error"
             ? "That code did not unlock it. Try again."
+            : status === "checking"
+              ? "Checking..."
             : status === "success"
               ? section.content.successMessage ?? "Unlocked."
               : ""}
@@ -158,6 +198,8 @@ export function PinSection({
             <button
               key={digit}
               type="button"
+              aria-label={`Enter digit ${digit}`}
+              disabled={status === "checking"}
               className="h-16 rounded-full border border-white/10 bg-white/[0.08] text-2xl font-black text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd85a]/80"
               onClick={() => addDigit(digit)}
             >
@@ -167,6 +209,8 @@ export function PinSection({
           <span aria-hidden />
           <button
             type="button"
+            aria-label="Enter digit 0"
+            disabled={status === "checking"}
             className="h-16 rounded-full border border-white/10 bg-white/[0.08] text-2xl font-black text-white transition hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd85a]/80"
             onClick={() => addDigit("0")}
           >
@@ -175,6 +219,7 @@ export function PinSection({
           <button
             type="button"
             aria-label="Delete last digit"
+            disabled={status === "checking"}
             className="flex h-16 items-center justify-center rounded-full border border-white/10 bg-white/[0.08] text-white transition hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd85a]/80"
             onClick={deleteDigit}
           >
