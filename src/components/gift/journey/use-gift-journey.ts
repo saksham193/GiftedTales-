@@ -10,6 +10,10 @@ import {
 } from "@/components/gift/journey/journey-storage";
 import type { GiftConfig, GiftSection } from "@/types/gift";
 
+function getSectionSignature(sections: GiftSection[]) {
+  return sections.map((section) => section.id).join("|");
+}
+
 export interface GiftJourneyState {
   currentIndex: number;
   currentSectionId: string;
@@ -50,32 +54,53 @@ export function useGiftJourney(
   const [completedSectionIds, setCompletedSectionIds] = useState<string[]>([]);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [isRestored, setIsRestored] = useState(false);
+  const sectionSignature = useMemo(() => getSectionSignature(sections), [sections]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const snapshot = readJourneySnapshot(progressKey);
-      const ids = new Set(sections.map((section) => section.id));
+    let active = true;
 
-      if (snapshot) {
-        const restoredCompleted = snapshot.completedSectionIds.filter((id) =>
-          ids.has(id),
-        );
-        const restoredIndex = sections.findIndex(
-          (section) => section.id === snapshot.currentSectionId,
-        );
+    const restoreJourney = () => {
+      try {
+        const snapshot = readJourneySnapshot(progressKey);
+        const validSectionIds = new Set(sections.map((section) => section.id));
 
-        setCompletedSectionIds(restoredCompleted);
-        setCurrentIndex(restoredIndex >= 0 ? restoredIndex : 0);
-      } else {
-        setCompletedSectionIds([]);
-        setCurrentIndex(0);
+        if (snapshot) {
+          const restoredCompleted = snapshot.completedSectionIds.filter((id) =>
+            typeof id === "string" && validSectionIds.has(id),
+          );
+          const restoredSection = sections.find(
+            (section) => section.id === snapshot.currentSectionId,
+          );
+          const restoredIndex = restoredSection
+            ? sections.findIndex((section) => section.id === restoredSection.id)
+            : -1;
+
+          if (active) {
+            setCompletedSectionIds(restoredCompleted);
+            setCurrentIndex(restoredIndex >= 0 ? restoredIndex : 0);
+          }
+        } else if (active) {
+          setCompletedSectionIds([]);
+          setCurrentIndex(0);
+        }
+      } catch {
+        if (active) {
+          setCompletedSectionIds([]);
+          setCurrentIndex(0);
+        }
+      } finally {
+        if (active) {
+          setIsRestored(true);
+        }
       }
+    };
 
-      setIsRestored(true);
-    }, 0);
+    restoreJourney();
 
-    return () => window.clearTimeout(timer);
-  }, [progressKey, sections]);
+    return () => {
+      active = false;
+    };
+  }, [progressKey, sectionSignature, sections]);
 
   const currentSection = sections[currentIndex] ?? sections[0];
   const currentSectionId = currentSection?.id ?? "";
@@ -124,6 +149,7 @@ export function useGiftJourney(
     setDirection(-1);
     setCompletedSectionIds([]);
     setCurrentIndex(0);
+    setIsRestored(true);
   }, [progressKey]);
 
   return [

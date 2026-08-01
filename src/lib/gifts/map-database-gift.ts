@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import { GiftDataError } from "@/lib/gifts/gift-errors";
+import {
+  getGiftTheme,
+  normalizeGiftThemeId,
+} from "@/lib/gifts/design/theme-registry";
 import { normalizeJourneySections } from "@/lib/gifts/journey-order";
 import { parseSectionFromDatabase } from "@/lib/gifts/section-schemas";
 import type { GiftConfig, GiftSection } from "@/types/gift";
@@ -43,6 +47,7 @@ export interface PublishedGiftQueryRow
 
 const themeSchema = z
   .object({
+    id: z.string().default("classic"),
     name: z.string().min(1).default("Magical Night"),
     background: z.string().min(1).default("#050309"),
     primary: z.string().min(1).default("#ff4f91"),
@@ -68,10 +73,21 @@ function parseTheme(row: PublishedGiftQueryRow) {
     );
   }
 
-  return {
+  const parsedTheme = {
     ...themeSchema.parse({}),
     ...(templateDefaults.success ? templateDefaults.data : {}),
     ...giftTheme.data,
+  };
+  const themeId = normalizeGiftThemeId(parsedTheme.id);
+  const registeredTheme = getGiftTheme(themeId);
+
+  return {
+    id: themeId,
+    name: parsedTheme.name || registeredTheme.name,
+    background: parsedTheme.background || registeredTheme.fallbackGradient,
+    primary: parsedTheme.primary || registeredTheme.palette.primary,
+    secondary: parsedTheme.secondary || registeredTheme.palette.secondary,
+    text: parsedTheme.text || registeredTheme.palette.text,
   };
 }
 
@@ -243,6 +259,16 @@ export function mapDatabaseGift(
 
   const openingSection = sections.find((section) => section.type === "opening");
   const pinSection = sections.find((section) => section.type === "pin");
+  const legacySubtitleHint =
+    pinSection?.type === "pin" &&
+    pinSection.content.subtitle !== "Enter the secret code" &&
+    pinSection.content.subtitle !== "Enter the secret code to continue"
+      ? pinSection.content.subtitle
+      : undefined;
+  const pinHint =
+    pinSection?.type === "pin"
+      ? pinSection.content.pinHint ?? legacySubtitleHint
+      : undefined;
 
   return {
     id: row.id,
@@ -264,7 +290,7 @@ export function mapDatabaseGift(
     security: {
       pinRequired: row.pin_required,
       pinLength: 4,
-      pinHint: pinSection?.type === "pin" ? pinSection.content.subtitle : undefined,
+      pinHint,
     },
     sections: sections satisfies GiftSection[],
   };

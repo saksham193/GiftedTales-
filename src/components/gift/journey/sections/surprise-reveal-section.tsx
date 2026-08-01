@@ -36,7 +36,7 @@ export function SurpriseRevealSection({
   }, [onComplete]);
 
   return (
-    <StageFrame className="relative" aria-labelledby={`${section.id}-title`}>
+    <StageFrame atmosphere="reveal" reducedMotion={reducedMotion} className="relative" aria-labelledby={`${section.id}-title`}>
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         {!reducedMotion
           ? confetti.map(([left, top, color, rotate], index) => (
@@ -61,29 +61,49 @@ export function SurpriseRevealSection({
       <StageKicker className="mt-3">
         {section.content.eyebrow ?? "You uncovered it"}
       </StageKicker>
-      <p className="mx-auto mt-2 max-w-lg font-semibold text-[#d8b87a]">
+      <p className="mx-auto mt-2 max-w-lg font-semibold text-[var(--parchment)]">
         {section.content.message}
       </p>
 
       <motion.div
-        className="relative mt-7 w-[min(82vw,24rem)] overflow-hidden rounded-2xl border border-[#6da6ff]/40 bg-[radial-gradient(circle_at_24%_16%,rgba(255,255,255,0.18),transparent_30%),linear-gradient(135deg,#20235e,#32206a_45%,#102238)] p-8 text-left shadow-[0_0_34px_rgba(98,172,255,0.34),0_28px_72px_rgba(0,0,0,0.45)]"
-        initial={reducedMotion ? false : { opacity: 0, y: 22, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.42, ease: "easeOut" }}
+        className="relative mt-7 w-[min(82vw,24rem)] overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[radial-gradient(circle_at_24%_16%,rgba(255,245,232,0.18),transparent_30%),linear-gradient(135deg,var(--wine-dark),var(--rose-dark)_45%,var(--plum-deep))] p-8 text-left shadow-[0_0_34px_rgba(216,166,78,0.18),0_28px_72px_rgba(0,0,0,0.45)]"
+        initial={reducedMotion ? false : { opacity: 0, y: 22, scale: 0.9 }}
+        animate={
+          reducedMotion
+            ? { opacity: 1, y: 0, scale: 1 }
+            : {
+                opacity: 1,
+                y: 0,
+                scale: 1,
+                boxShadow: [
+                  "0 0 24px rgba(216,166,78,0.16), 0 28px 72px rgba(0,0,0,0.45)",
+                  "0 0 46px rgba(255,79,145,0.26), 0 28px 72px rgba(0,0,0,0.45)",
+                  "0 0 24px rgba(216,166,78,0.16), 0 28px 72px rgba(0,0,0,0.45)",
+                ],
+              }
+        }
+        transition={
+          reducedMotion
+            ? { duration: 0.3 }
+            : { duration: 0.5, boxShadow: { duration: 2.4, repeat: Infinity, delay: 0.5, ease: "easeInOut" } }
+        }
       >
-        <Sparkles aria-hidden className="h-8 w-8 text-[#ffd85a]" />
-        <h2 className="mt-4 text-3xl font-black text-white">
+        <Sparkles aria-hidden className="h-8 w-8 text-[var(--gold-pale)]" />
+        <h2 className="mt-4 font-heading text-3xl font-bold text-[var(--ivory)]">
           {section.content.cardTitle}
         </h2>
         {section.content.cardSubtitle ? (
-          <p className="mt-2 inline-flex bg-[#005fff]/75 px-2 py-1 text-base font-black text-white">
+          <p className="mt-2 inline-flex rounded-full border border-[var(--glass-border)] bg-[var(--glass)] px-3 py-1 text-base font-black text-[var(--gold-pale)]">
             {section.content.cardSubtitle}
           </p>
         ) : null}
-        <Heart
-          aria-hidden
-          className="absolute right-5 top-5 h-7 w-7 fill-[#ff4f91] text-[#ff4f91]"
-        />
+        <motion.span
+          className="absolute right-5 top-5"
+          animate={reducedMotion ? undefined : { scale: [1, 1.22, 1, 1.16, 1] }}
+          transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
+        >
+          <Heart aria-hidden className="h-7 w-7 fill-[var(--rose)] text-[var(--rose)]" />
+        </motion.span>
       </motion.div>
 
       <GoldButton type="button" className="mt-7" onClick={onContinue}>

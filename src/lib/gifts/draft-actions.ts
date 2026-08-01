@@ -361,7 +361,7 @@ function validateUploadFile(input: {
   return { ok: true as const, extension: mimeConfig.preferred };
 }
 
-async function authenticatedSupabase() {
+export async function authenticatedSupabase() {
   const supabase = await createClient();
   const {
     data: { user },

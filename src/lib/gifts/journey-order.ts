@@ -12,6 +12,7 @@ export type JourneyStageKey =
   | "cake"
   | "gallery"
   | "game"
+  | "balloons"
   | "scratch-card"
   | "surprise-reveal"
   | "letter"
@@ -24,6 +25,7 @@ const stageOrder: JourneyStageKey[] = [
   "cake",
   "gallery",
   "game",
+  "balloons",
   "scratch-card",
   "surprise-reveal",
   "letter",
@@ -33,6 +35,10 @@ const stageOrder: JourneyStageKey[] = [
 function stageKeyForSection(section: GiftSection): JourneyStageKey | null {
   if (section.type === "puzzle") {
     return "game";
+  }
+
+  if (section.type === "balloons") {
+    return "balloons";
   }
 
   if (

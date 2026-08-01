@@ -1,13 +1,25 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import {
+	Cormorant_Garamond,
+	Geist_Mono,
+	Manrope,
+} from "next/font/google";
 
 import { siteConfig } from "@/lib/config/site";
 
 import "./globals.css";
 
-const geistSans = Geist({
-	variable: "--font-geist-sans",
+const manrope = Manrope({
+	variable: "--font-manrope",
 	subsets: ["latin"],
+	display: "swap",
+});
+
+const cormorantGaramond = Cormorant_Garamond({
+	variable: "--font-cormorant",
+	subsets: ["latin"],
+	weight: ["400", "500", "600", "700"],
+	display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -21,6 +33,12 @@ export const metadata: Metadata = {
 		template: `%s | ${siteConfig.name}`,
 	},
 	description: siteConfig.description,
+	openGraph: {
+		title: siteConfig.name,
+		description: siteConfig.description,
+		siteName: siteConfig.name,
+		type: "website",
+	},
 };
 
 export default function RootLayout({
@@ -33,7 +51,11 @@ export default function RootLayout({
 			<head>
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
 			</head>
-			<body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>{children}</body>
+			<body
+				className={`${manrope.variable} ${cormorantGaramond.variable} ${geistMono.variable} antialiased`}
+			>
+				{children}
+			</body>
 		</html>
 	);
 }

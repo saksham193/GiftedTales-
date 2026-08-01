@@ -61,7 +61,7 @@ export function DraftPreviewShell({ gift }: { gift: GiftConfig }) {
         </div>
       </header>
 
-      <div className="pt-[8.75rem] sm:pt-[7.25rem]">
+      <div className="gift-preview-journey-shell pt-[8.75rem] sm:pt-[7.25rem]">
         <GiftExperience
           key={restartVersion}
           gift={gift}

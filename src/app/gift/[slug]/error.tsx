@@ -12,7 +12,7 @@ export default function GiftError({ reset }: GiftErrorProps) {
     <main className="flex min-h-svh items-center justify-center bg-[#090514] px-5 text-center text-[#fff7ed]">
       <section className="max-w-md">
         <p className="text-sm font-medium uppercase tracking-[0.3em] text-white/60">
-          GiftStory
+          Gifted Tales
         </p>
 
         <h1 className="mt-4 text-4xl font-semibold">

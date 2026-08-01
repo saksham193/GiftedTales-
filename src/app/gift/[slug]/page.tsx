@@ -22,7 +22,7 @@ export async function generateMetadata({
 
     return {
       title: gift ? `A gift for ${gift.recipient.name}` : "Gift not found",
-      description: "A private GiftStory experience.",
+      description: "A private Gifted Tales experience.",
       robots: {
         index: false,
         follow: false,
@@ -32,7 +32,7 @@ export async function generateMetadata({
     if (error instanceof GiftDataError) {
       return {
         title: "Your Special Gift",
-        description: "A private GiftStory experience.",
+        description: "A private Gifted Tales experience.",
         robots: {
           index: false,
           follow: false,

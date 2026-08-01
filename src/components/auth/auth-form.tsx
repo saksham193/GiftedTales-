@@ -28,7 +28,7 @@ interface AuthFormProps {
 const copy = {
   login: {
     title: "Welcome Back",
-    subtitle: "Sign in to continue shaping private GiftedTales.",
+    subtitle: "Sign in to continue shaping private Gifted Tales.",
     submit: "Sign in",
   },
   signup: {
@@ -142,7 +142,7 @@ export function AuthForm({
       <div className="mb-7 grid gap-3">
         <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[#ffe7a3]/20 bg-[#ffe7a3]/10 px-3 py-1 text-xs font-black uppercase tracking-[0.16em] text-[#ffe7a3]">
           <Sparkles className="size-3.5" aria-hidden="true" />
-          GiftedTales
+          Gifted Tales
         </div>
         <h1 className="font-serif text-4xl leading-none text-white sm:text-5xl">
           {details.title}

@@ -4,46 +4,33 @@ import type { CSSProperties, ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  CakeSlice,
+  Gift,
+  Heart,
+  Mail,
   Maximize2,
   Monitor,
   Music2,
   RefreshCw,
   Smartphone,
   Sun,
+  WandSparkles,
 } from "lucide-react";
 
 import { MemoryMatchGame } from "@/components/gift/journey/memory-match-game";
 import { MemoryLayoutExperience } from "@/components/gift/journey/memory-layouts";
+import { AnimatedCake } from "@/components/gift/graphics/animated-cake";
+import { getCakeFlavor } from "@/lib/gifts/design/cake-flavors";
 import {
   type BuilderDraft,
   getBirthdayStats,
-  getCakeOption,
   getPreviewImage,
   getThemeOption,
   getWrapOption,
 } from "@/components/admin/journey-builder-data";
+import { ThemeBackground } from "@/components/gift/design/theme-background";
 import { cn } from "@/lib/utils";
 import type { GalleryItem } from "@/types/gift";
-
-const previewFireflies = [
-  ["8%", "10%", "0.7", "0.75rem"],
-  ["17%", "22%", "0.95", "0.95rem"],
-  ["30%", "8%", "0.58", "0.62rem"],
-  ["43%", "19%", "0.82", "0.72rem"],
-  ["56%", "12%", "0.66", "0.82rem"],
-  ["71%", "24%", "0.9", "0.75rem"],
-  ["88%", "11%", "0.68", "0.9rem"],
-  ["12%", "42%", "0.78", "0.72rem"],
-  ["29%", "55%", "0.54", "0.58rem"],
-  ["48%", "48%", "0.98", "0.68rem"],
-  ["78%", "46%", "0.75", "0.64rem"],
-  ["91%", "59%", "0.68", "0.72rem"],
-  ["18%", "75%", "0.92", "0.78rem"],
-  ["36%", "84%", "0.62", "0.62rem"],
-  ["57%", "78%", "0.88", "0.74rem"],
-  ["74%", "88%", "0.58", "0.62rem"],
-  ["90%", "80%", "0.8", "0.88rem"],
-] as const;
 
 const balloonColors = [
   "#ff5b99",
@@ -202,14 +189,19 @@ function PreviewScreen({
 
   return (
     <div
-      className="relative h-full overflow-hidden px-5 py-7 text-center text-[#ffe66f]"
-      style={{ background: theme.background }}
+      className="relative h-full overflow-hidden px-5 py-7 text-center text-[var(--theme-text)]"
+      style={
+        {
+          "--theme-primary": theme.palette.primary,
+          "--theme-secondary": theme.palette.secondary,
+          "--theme-text": theme.palette.text,
+          "--gift-primary": theme.palette.primary,
+          "--gift-secondary": theme.palette.secondary,
+          "--gift-text": theme.palette.text,
+        } as CSSProperties & Record<string, string>
+      }
     >
-      <div
-        aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(circle_at_50%_102%,rgba(99,7,9,0.5),transparent_50%),linear-gradient(180deg,rgba(0,0,0,0.1),rgba(0,0,0,0.24))]"
-      />
-      <PreviewFireflies color={theme.glow} />
+      <ThemeBackground themeId={theme.id} variant="mobile" />
       <div className="relative z-10 flex h-full flex-col items-center justify-center">
         <PreviewStage draft={draft} stepIndex={stepIndex} />
       </div>
@@ -220,33 +212,6 @@ function PreviewScreen({
       >
         <Music2 aria-hidden className="h-4 w-4" />
       </button>
-    </div>
-  );
-}
-
-function PreviewFireflies({ color }: { color: string }) {
-  return (
-    <div aria-hidden className="absolute inset-0 overflow-hidden">
-      {previewFireflies.map(([left, top, opacity, size], index) => (
-        <span
-          key={`${left}-${top}`}
-          className="absolute rounded-full"
-          style={
-            {
-              left,
-              top,
-              opacity,
-              width: size,
-              height: size,
-              backgroundColor: color,
-              boxShadow: `0 0 18px 7px ${color}44`,
-              animationDelay: `${index * 120}ms`,
-            } as CSSProperties
-          }
-        >
-          <span className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/80" />
-        </span>
-      ))}
     </div>
   );
 }
@@ -293,10 +258,10 @@ function GiftWrapPreview({ draft }: { draft: BuilderDraft }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-4">
       <h2 className="text-balance text-[2rem] font-black leading-tight text-[#ffe66f] drop-shadow-[0_0_18px_rgba(255,216,90,0.52)]">
-        A surprise awaits you... 🌟
+        A surprise awaits you...
       </h2>
       <p className="text-sm font-bold leading-5 text-[#d6a363]">
-        ✨ Something special, just for you ✨
+        Someone made this just for you.
       </p>
       <GiftObject
         giftType={draft.giftType}
@@ -304,7 +269,8 @@ function GiftWrapPreview({ draft }: { draft: BuilderDraft }) {
         className="mt-3 h-52 w-60"
       />
       <p className="mt-2 text-base font-black text-[#dba35b]">
-        Tap the gift to open 🎁
+        <Gift aria-hidden className="mr-2 inline h-4 w-4" />
+        Tap the gift to open
       </p>
     </div>
   );
@@ -340,7 +306,9 @@ function GiftObject({
         <div
           className="absolute left-1/2 top-[38%] h-10 w-10 -translate-x-1/2 rounded-full border border-white/16 bg-[#ec1983] text-lg font-black shadow-[0_8px_26px_rgba(236,25,131,0.5)]"
         >
-          <span className="flex h-full items-center justify-center">♥</span>
+          <span className="flex h-full items-center justify-center">
+            <Heart aria-hidden className="h-5 w-5 fill-current" />
+          </span>
         </div>
       </div>
     );
@@ -419,7 +387,7 @@ function CakePreview({ draft }: { draft: BuilderDraft }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
       <h2 className="text-balance text-[2rem] font-black leading-tight text-[#ffe66f] drop-shadow-[0_0_18px_rgba(255,216,90,0.52)]">
-        Happy Birthday {draft.recipientName || "Cutiepiee"} 🎂
+        Happy Birthday {draft.recipientName || "Cutiepiee"}
       </h2>
       <p className="mt-3 text-sm font-black text-[#d6a363]">
         The World Has Been Better Since 💗
@@ -430,12 +398,18 @@ function CakePreview({ draft }: { draft: BuilderDraft }) {
         <PreviewMetric label="Hours" value={stats.hours} />
         <PreviewMetric label="Minutes" value={stats.minutes} />
       </div>
-      <CakeObject cakeId={draft.cakeId} className="mt-5 h-40 w-48" />
+      <CakeObject
+        cakeId={draft.cakeId}
+        className="mt-5 h-40 w-48"
+        ageDigits={String(stats.years).split("")}
+      />
       <p className="mt-3 text-sm font-bold text-[#d6a363]">
-        Tap the cake to blow the candles 🎂
+        <CakeSlice aria-hidden className="mr-2 inline h-4 w-4" />
+        Tap the cake to blow the candles
       </p>
       <span className="mt-3 rounded-full border border-[#b98536]/65 bg-black/42 px-5 py-2 text-xs font-black text-[#ffe680]">
-        🪄 Blow with your breath
+        <WandSparkles aria-hidden className="mr-2 inline h-3.5 w-3.5" />
+        Blow with your breath
       </span>
     </div>
   );
@@ -458,53 +432,26 @@ function CakeObject({
   cakeId,
   className,
   compact = false,
+  ageDigits,
+  reducedMotion = false,
 }: {
   cakeId: BuilderDraft["cakeId"];
   className?: string;
   compact?: boolean;
+  ageDigits?: string[];
+  reducedMotion?: boolean;
 }) {
-  const cake = getCakeOption(cakeId);
-  const ageDigits = ["2", "0"];
+  const flavor = getCakeFlavor(cakeId);
 
   return (
-    <div className={cn("relative mx-auto", className)}>
-      <span className="absolute inset-x-[8%] bottom-[4%] h-[8%] rounded-full bg-[#e5e7eb]" />
-      <span
-        className="absolute inset-x-[14%] bottom-[10%] h-[32%] rounded-lg border border-white/12"
-        style={{ backgroundColor: cake.base }}
-      >
-        <span className="absolute inset-x-4 bottom-[24%] flex justify-between">
-          {[0, 1, 2, 3].map((dot) => (
-            <span key={dot} className="h-1.5 w-1.5 rounded-full bg-white/80" />
-          ))}
-        </span>
-      </span>
-      <span
-        className="absolute inset-x-[24%] bottom-[42%] h-[22%] rounded-t-lg"
-        style={{ backgroundColor: cake.frosting }}
-      />
-      <span
-        className="absolute inset-x-[34%] bottom-[62%] h-[17%] rounded-t-md"
-        style={{ backgroundColor: cake.frosting }}
-      />
-      <span className="absolute left-1/2 bottom-[78%] flex -translate-x-1/2 items-end gap-1.5">
-        <span className="h-8 w-2 rounded-sm bg-[repeating-linear-gradient(45deg,#fff_0,#fff_4px,#ff5c9d_4px,#ff5c9d_8px)]" />
-        {ageDigits.map((digit) => (
-          <span
-            key={digit}
-            className={cn(
-              "relative flex items-center justify-center rounded-md font-black",
-              compact ? "h-8 w-6 text-sm" : "h-11 w-8 text-xl",
-            )}
-            style={{ backgroundColor: "#ffd1e6", color: cake.text }}
-          >
-            <span className="absolute -top-4 left-1/2 h-4 w-2 -translate-x-1/2 rounded-full bg-[#f59e0b] shadow-[0_0_14px_rgba(245,158,11,0.75)]" />
-            {digit}
-          </span>
-        ))}
-        <span className="h-8 w-2 rounded-sm bg-[repeating-linear-gradient(45deg,#fff_0,#fff_4px,#ff5c9d_4px,#ff5c9d_8px)]" />
-      </span>
-    </div>
+    <AnimatedCake
+      flavor={flavor}
+      ageDigits={ageDigits && ageDigits.length > 0 ? ageDigits : ["2", "2"]}
+      phase="lit"
+      reducedMotion={reducedMotion}
+      compact={compact}
+      className={className}
+    />
   );
 }
 
@@ -521,7 +468,7 @@ function WelcomePreview({ draft }: { draft: BuilderDraft }) {
         {draft.introSubtitle}
       </p>
       <span className="rounded-full border border-[#b98536]/70 bg-black/44 px-7 py-3 text-base font-black text-[#ffe680]">
-        Continue ✨
+        Continue
       </span>
     </div>
   );
@@ -556,7 +503,7 @@ function GamePreview({ draft }: { draft: BuilderDraft }) {
       <div className="flex h-full w-full flex-col items-center justify-center">
         <MemoryMatchGame
           title="Memory Match"
-          subtitle="Find all the matching pairs ✨"
+          subtitle="Find all the matching pairs"
           reducedMotion={false}
           previewMode
           onComplete={() => undefined}
@@ -569,10 +516,10 @@ function GamePreview({ draft }: { draft: BuilderDraft }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
       <h2 className="text-[1.9rem] font-black leading-tight text-[#ffe66f] drop-shadow-[0_0_18px_rgba(255,216,90,0.48)]">
-        Birthday Puzzle 🎂
+        Birthday Puzzle
       </h2>
       <p className="mt-2 text-sm font-bold text-[#d7b26a]">
-        Solve to unlock a special message ✨
+        Solve to unlock a special message
       </p>
       <div className="mt-5 flex items-end justify-center gap-4">
         <div className="rounded-lg border border-[#865b2b]/75 bg-black/48 px-5 py-4">
@@ -621,7 +568,7 @@ function BalloonPreview({ draft }: { draft: BuilderDraft }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
       <h2 className="text-balance text-[2rem] font-black leading-tight text-[#ffe66f] drop-shadow-[0_0_18px_rgba(255,216,90,0.48)]">
-        Pop the Wishes 🎈
+        Pop the Wishes
       </h2>
       <p className="mt-2 max-w-[14rem] text-sm font-bold text-[#d7b26a]">
         Tap each balloon to reveal a little wish
@@ -661,7 +608,7 @@ function ScratchPreview({ draft }: { draft: BuilderDraft }) {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
       <h2 className="text-balance text-[2rem] font-black leading-tight text-[#ffe66f] drop-shadow-[0_0_18px_rgba(255,216,90,0.48)]">
-        One Last Surprise ✨
+        One Last Surprise
       </h2>
       <p className="mt-2 text-sm font-bold text-[#d7b26a]">
         Scratch the golden card to reveal it
@@ -688,7 +635,7 @@ function LetterPreview({ draft }: { draft: BuilderDraft }) {
 
   return (
     <div className="flex h-full w-full flex-col items-center justify-center">
-      <div className="mb-5 text-4xl">💌</div>
+      <MailPreviewIcon />
       <h2 className="text-balance text-[1.9rem] font-black leading-tight text-[#ffe66f] drop-shadow-[0_0_18px_rgba(255,216,90,0.48)]">
         A Letter Just For You
       </h2>
@@ -723,3 +670,11 @@ function getDraftGalleryItems(draft: BuilderDraft): GalleryItem[] {
 }
 
 export { CakeObject, GiftObject };
+
+function MailPreviewIcon() {
+  return (
+    <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[#b98536]/60 bg-[#160914]/72 text-[#ffe680] shadow-[0_0_22px_rgba(244,185,66,0.18)]">
+      <Mail aria-hidden className="h-6 w-6" />
+    </div>
+  );
+}

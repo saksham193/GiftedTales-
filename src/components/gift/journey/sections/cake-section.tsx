@@ -1,27 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Mic, Sparkles } from "lucide-react";
-import { motion } from "motion/react";
+import { Mic, RotateCcw, Sparkles } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 
+import { AnimatedCake, type CandleFlamePhase } from "@/components/gift/graphics/animated-cake";
 import type { GiftSectionComponentProps } from "@/components/gift/journey/journey-types";
-import {
-  GoldButton,
-  StageFrame,
-  StageKicker,
-  StageTitle,
-} from "@/components/gift/journey/journey-visuals";
+import { GoldButton, StageFrame } from "@/components/gift/journey/journey-visuals";
+import { getCakeFlavor } from "@/lib/gifts/design/cake-flavors";
 import type { CakeGiftSection } from "@/types/gift";
-
-const candleSlots = ["left-edge", "left-inner", "right-inner", "right-edge"];
-
-const celebrationSparkles = [
-  ["18%", "20%", "0.18rem", 0.04],
-  ["30%", "10%", "0.28rem", 0.18],
-  ["44%", "18%", "0.16rem", 0.34],
-  ["62%", "9%", "0.24rem", 0.12],
-  ["78%", "24%", "0.18rem", 0.28],
-] as const;
 
 function formatNumber(value: number | null) {
   return value === null ? "--" : new Intl.NumberFormat("en-US").format(value);
@@ -29,33 +16,19 @@ function formatNumber(value: number | null) {
 
 function getAgeStats(birthDate: string, now: Date | null) {
   if (!now) {
-    return {
-      years: null,
-      days: null,
-      hours: null,
-      minutes: null,
-    };
+    return { years: null, days: null, hours: null, minutes: null };
   }
 
   const birth = new Date(`${birthDate}T00:00:00`);
 
   if (Number.isNaN(birth.getTime())) {
-    return {
-      years: null,
-      days: null,
-      hours: null,
-      minutes: null,
-    };
+    return { years: null, days: null, hours: null, minutes: null };
   }
 
   const diffMs = Math.max(now.getTime() - birth.getTime(), 0);
   const days = Math.floor(diffMs / 86_400_000);
   let years = now.getFullYear() - birth.getFullYear();
-  const birthdayThisYear = new Date(
-    now.getFullYear(),
-    birth.getMonth(),
-    birth.getDate(),
-  );
+  const birthdayThisYear = new Date(now.getFullYear(), birth.getMonth(), birth.getDate());
 
   if (now < birthdayThisYear) {
     years -= 1;
@@ -69,44 +42,233 @@ function getAgeStats(birthDate: string, now: Date | null) {
   };
 }
 
-function CandleFlame({
-  index,
-  reducedMotion,
-}: {
-  index: number;
-  reducedMotion: boolean;
-}) {
+function getCakeDisplayTitle(title: string, displayName: string) {
+  return title.replace("{name}", displayName);
+}
+
+const confettiPalette = ["#ff9ec4", "#ffd85a", "#ff6f9c", "#c9a3ff", "#8ff3d6", "#ffb15c"];
+const confettiPieces = Array.from({ length: 26 }, (_, index) => ({
+  id: index,
+  left: `${(index * 37) % 100}%`,
+  delay: (index % 13) * 0.09,
+  duration: 2.4 + (index % 5) * 0.28,
+  rotate: index % 2 === 0 ? 340 : -340,
+  color: confettiPalette[index % confettiPalette.length],
+  size: 6 + (index % 4) * 2,
+}));
+
+function PartyPoppers({ reducedMotion }: { reducedMotion: boolean }) {
+  if (reducedMotion) {
+    return null;
+  }
+
   return (
-    <motion.span
-      aria-hidden
-      className="absolute -top-6 left-1/2 h-7 w-4 -translate-x-1/2 rounded-[55%_45%_52%_48%] bg-[radial-gradient(circle_at_45%_35%,#fff6bf_0,#ffd45f_36%,#f97316_70%,rgba(249,115,22,0)_100%)] shadow-[0_0_18px_rgba(255,184,55,0.75),0_0_34px_rgba(255,216,90,0.28)]"
-      animate={
-        reducedMotion
-          ? undefined
-          : {
-              opacity: [0.82, 1, 0.86],
-              scale: [0.92, 1.12, 0.96],
-              x: [-1, 1.5, -0.5],
-            }
-      }
-      transition={{
-        duration: 1.35 + index * 0.08,
-        repeat: Infinity,
-        ease: "easeInOut",
-      }}
-    />
+    <div aria-hidden className="pointer-events-none absolute inset-0 z-30 overflow-hidden rounded-[inherit]">
+      {confettiPieces.map((piece) => (
+        <motion.span
+          key={piece.id}
+          className="absolute top-0 block rounded-[2px]"
+          style={{
+            left: piece.left,
+            width: piece.size,
+            height: piece.size * 2.2,
+            backgroundColor: piece.color,
+          }}
+          initial={{ y: "-10%", opacity: 0, rotate: 0 }}
+          animate={{ y: "115%", opacity: [0, 1, 1, 0], rotate: piece.rotate }}
+          transition={{ duration: piece.duration, delay: piece.delay, ease: "easeIn" }}
+        />
+      ))}
+    </div>
   );
 }
 
-function SmokeWisp({ index }: { index: number }) {
+export function CakeSceneView({
+  title,
+  subtitle,
+  phase,
+  wobbleKey,
+  inputLevel,
+  micState,
+  tapInstruction,
+  blownMessage,
+  buttonLabel,
+  statsLabel,
+  years,
+  days,
+  hours,
+  minutes,
+  cakeId,
+  ageDigits,
+  reducedMotion,
+  titleId,
+  onCakeClick,
+  onMicClick,
+  onRelight,
+  onContinue,
+}: {
+  title: string;
+  subtitle?: string;
+  phase: CandleFlamePhase;
+  wobbleKey: number;
+  inputLevel: number;
+  micState: "idle" | "requesting" | "listening" | "denied" | "unsupported";
+  tapInstruction?: string;
+  blownMessage: string;
+  buttonLabel?: string;
+  statsLabel?: string;
+  years: number | null;
+  days: number | null;
+  hours: number | null;
+  minutes: number | null;
+  cakeId?: string;
+  ageDigits: string[];
+  reducedMotion: boolean;
+  titleId?: string;
+  onCakeClick?: () => void;
+  onMicClick?: () => void;
+  onRelight?: () => void;
+  onContinue?: () => void;
+}) {
+  const candlesBlown = phase === "blown";
+  const isInteractive = phase === "lit";
+  const flavor = getCakeFlavor(cakeId);
+  const statChips =
+    years !== null
+      ? [
+          [formatNumber(years), "Years"],
+          [formatNumber(days), "Days"],
+          [formatNumber(hours), "Hours"],
+          [formatNumber(minutes), "Minutes"],
+        ]
+      : [];
+
   return (
-    <motion.span
-      aria-hidden
-      className="absolute -top-9 left-1/2 h-9 w-3 rounded-full bg-white/22 blur-sm"
-      initial={{ opacity: 0, y: 8, x: "-50%", scale: 0.7 }}
-      animate={{ opacity: [0, 0.55, 0], y: -24, scale: 1.3 }}
-      transition={{ duration: 1.2, delay: index * 0.08, ease: "easeOut" }}
-    />
+    <StageFrame atmosphere="cake" reducedMotion={reducedMotion} className="py-6 sm:py-8" aria-labelledby={titleId}>
+      <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-1.5 text-center">
+        <h1
+          id={titleId}
+          className="text-balance font-heading text-[clamp(1.9rem,5.6vw,3.1rem)] font-bold leading-[1.05] text-[var(--gold-pale)] drop-shadow-[0_0_22px_rgba(216,166,78,0.28)]"
+        >
+          {title}
+        </h1>
+        {subtitle ? (
+          <p className="text-pretty font-heading text-[clamp(1rem,2.2vw,1.4rem)] font-semibold text-[#ff9cc3]">
+            {subtitle}
+          </p>
+        ) : null}
+        {statsLabel ? <p className="sr-only">Birthday age: {statsLabel}.</p> : null}
+        {statChips.length ? (
+          <div aria-hidden className="mt-2 grid grid-cols-4 gap-2 sm:gap-4">
+            {statChips.map(([value, label]) => (
+              <div key={label} className="flex flex-col items-center">
+                <span className="font-heading text-[clamp(1rem,3vw,1.6rem)] font-extrabold text-[var(--gold-light)] drop-shadow-[0_0_14px_rgba(216,166,78,0.35)]">
+                  {value}
+                </span>
+                <span className="text-[0.62rem] font-bold uppercase tracking-[0.14em] text-[var(--parchment-light)]/75 sm:text-xs">
+                  {label}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <motion.button
+        type="button"
+        data-journey-no-swipe
+        aria-label={candlesBlown ? "Birthday candles are blown out" : "Tap the cake to blow out the candles"}
+        aria-pressed={candlesBlown}
+        className="group relative mx-auto mt-6 flex aspect-[4/3] w-[min(94vw,32rem)] touch-manipulation items-center justify-center overflow-hidden rounded-[1.6rem] border border-[#d59a43]/35 bg-[radial-gradient(circle_at_50%_38%,rgba(80,20,45,0.5),rgba(10,4,10,0.86)_72%)] shadow-[0_30px_70px_rgba(0,0,0,0.48),0_0_40px_rgba(255,110,160,0.1)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--gold-light)]/70 sm:mt-7"
+        onClick={onCakeClick}
+        whileHover={reducedMotion || !isInteractive ? undefined : { y: -3, scale: 1.007 }}
+        whileTap={reducedMotion || !isInteractive ? undefined : { scale: 0.985 }}
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-[8%] bottom-[8%] h-4 rounded-[50%] bg-black/40 blur-md"
+        />
+        <AnimatedCake
+          flavor={flavor}
+          ageDigits={ageDigits}
+          phase={phase}
+          wobbleKey={wobbleKey}
+          inputLevel={inputLevel}
+          reducedMotion={reducedMotion}
+          className="h-[86%] w-[74%]"
+        />
+        {/* Only after the smoke has cleared does the celebration fire —
+            keeps the extinguish -> smoke -> confetti beats feeling real. */}
+        <AnimatePresence>
+          {candlesBlown ? <PartyPoppers key="poppers" reducedMotion={reducedMotion} /> : null}
+        </AnimatePresence>
+      </motion.button>
+
+      {candlesBlown ? (
+        <motion.p
+          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15, duration: 0.4 }}
+          className="mx-auto mt-5 max-w-md text-pretty font-heading text-[clamp(1.05rem,2.4vw,1.5rem)] font-semibold text-[var(--parchment-light)]"
+        >
+          {blownMessage}
+        </motion.p>
+      ) : null}
+
+      <div className="mx-auto mt-6 flex w-full max-w-md flex-col items-center gap-3">
+        {!candlesBlown ? (
+          <>
+            <p className="text-pretty text-center font-heading text-[clamp(1rem,2.3vw,1.3rem)] font-bold text-[var(--gold-pale)]">
+              {tapInstruction ?? "Tap the cake to blow the candles 🎂"}
+            </p>
+            <button
+              type="button"
+              data-journey-no-swipe
+              onClick={onMicClick}
+              disabled={micState === "requesting" || micState === "listening"}
+              className="inline-flex items-center gap-2.5 rounded-full border border-[#d59a43]/60 bg-[linear-gradient(180deg,rgba(39,15,24,0.9),rgba(10,6,10,0.92))] px-6 py-3 text-sm font-bold text-[var(--gold-pale)] shadow-[0_14px_34px_rgba(0,0,0,0.32),0_0_22px_rgba(216,166,78,0.16)] transition hover:border-[var(--gold-light)] disabled:opacity-60"
+            >
+              <Mic aria-hidden className="h-4 w-4" />
+              {micState === "listening" ? "Listening for your breath..." : "Blow with your breath"}
+            </button>
+            {micState === "listening" ? (
+              <div className="h-1.5 w-full max-w-[14rem] overflow-hidden rounded-full bg-white/10">
+                <span
+                  className="block h-full rounded-full bg-[var(--gold-light)] shadow-[0_0_14px_rgba(216,166,78,0.6)] transition-[width]"
+                  style={{ width: `${Math.round(inputLevel * 100)}%` }}
+                />
+              </div>
+            ) : null}
+            <p className="text-xs font-bold text-[#b98b4a]" aria-live="polite">
+              {micState === "denied"
+                ? "Microphone was blocked — tap the cake instead."
+                : micState === "unsupported"
+                  ? "Microphone unavailable here — tap the cake instead."
+                  : "Blow out the candles to continue ✨"}
+            </p>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              data-journey-no-swipe
+              onClick={onRelight}
+              className="inline-flex items-center gap-2.5 rounded-full border border-[#d59a43]/60 bg-[linear-gradient(180deg,rgba(39,15,24,0.9),rgba(10,6,10,0.92))] px-6 py-3 text-sm font-bold text-[var(--gold-pale)] shadow-[0_14px_34px_rgba(0,0,0,0.32),0_0_22px_rgba(216,166,78,0.16)] transition hover:border-[var(--gold-light)]"
+            >
+              <RotateCcw aria-hidden className="h-4 w-4" />
+              Relight the candles
+            </button>
+            <p className="font-heading text-[clamp(1.05rem,2.4vw,1.4rem)] font-bold text-[var(--gold-pale)]">
+              Make a wish… 🌠
+            </p>
+            <GoldButton type="button" className="gap-3 px-10 text-lg" onClick={onContinue}>
+              {buttonLabel ?? "See Our Memories 🌸"}
+              <Sparkles aria-hidden className="h-4 w-4" />
+            </GoldButton>
+          </>
+        )}
+      </div>
+    </StageFrame>
   );
 }
 
@@ -118,18 +280,16 @@ export function CakeSection({
   onContinue,
 }: GiftSectionComponentProps<CakeGiftSection>) {
   const [now, setNow] = useState<Date | null>(null);
-  const [candlesBlown, setCandlesBlown] = useState(false);
-  const [micState, setMicState] = useState<
-    "idle" | "requesting" | "listening" | "denied" | "unsupported"
-  >("idle");
+  const [phase, setPhase] = useState<CandleFlamePhase>("lit");
+  const [wobbleKey, setWobbleKey] = useState(0);
+  const [micState, setMicState] = useState<"idle" | "requesting" | "listening" | "denied" | "unsupported">("idle");
   const [inputLevel, setInputLevel] = useState(0);
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserFrameRef = useRef<number | null>(null);
-  const displayName =
-    section.content.recipientDisplayName ??
-    gift.recipient.nickname ??
-    gift.recipient.name;
+  const phaseTimersRef = useRef<number[]>([]);
+  const displayName = section.content.recipientDisplayName ?? gift.recipient.nickname ?? gift.recipient.name;
+  const candlesBlown = phase === "blown";
 
   useEffect(() => {
     const timer = window.setTimeout(() => setNow(new Date()), 0);
@@ -153,22 +313,57 @@ export function CakeSection({
     if (options.resetLevel !== false) {
       setInputLevel(0);
     }
-    window.dispatchEvent(new CustomEvent("giftstory:music-duck", {
-      detail: { duck: false },
-    }));
+
+    window.dispatchEvent(new CustomEvent("giftstory:music-duck", { detail: { duck: false } }));
   }, []);
 
   useEffect(() => {
-    if (candlesBlown) {
+    if (phase === "blown") {
       onComplete();
     }
-  }, [candlesBlown, onComplete]);
+  }, [phase, onComplete]);
 
-  useEffect(() => () => stopListening({ resetLevel: false }), [stopListening]);
+  useEffect(
+    () => () => {
+      stopListening({ resetLevel: false });
+      phaseTimersRef.current.forEach((id) => window.clearTimeout(id));
+      phaseTimersRef.current = [];
+    },
+    [stopListening],
+  );
 
   function blowOutCandles() {
+    if (phase !== "lit") {
+      return;
+    }
+
     stopListening();
-    setCandlesBlown(true);
+    setWobbleKey((key) => key + 1);
+
+    if (reducedMotion) {
+      setPhase("blown");
+      return;
+    }
+
+    // Phase A: extinguish (flame collapses through orange, then dark)
+    setPhase("extinguishing");
+    const smokeTimer = window.setTimeout(() => {
+      // Phase B: a delicate wisp of smoke curls up from each wick
+      setPhase("smoking");
+      const blownTimer = window.setTimeout(() => {
+        // Phase C: only now does the celebration/confetti get to trigger
+        setPhase("blown");
+      }, 950);
+      phaseTimersRef.current.push(blownTimer);
+    }, 420);
+    phaseTimersRef.current.push(smokeTimer);
+  }
+
+  function relightCandles() {
+    phaseTimersRef.current.forEach((id) => window.clearTimeout(id));
+    phaseTimersRef.current = [];
+    setMicState("idle");
+    setPhase("lit");
   }
 
   async function startListening() {
@@ -185,15 +380,10 @@ export function CakeSection({
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-        },
+        audio: { echoCancellation: true, noiseSuppression: true },
       });
       const AudioContextCtor =
-        window.AudioContext ??
-        (window as Window & { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
+        window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 
       if (!AudioContextCtor) {
         stream.getTracks().forEach((track) => track.stop());
@@ -213,9 +403,7 @@ export function CakeSection({
       streamRef.current = stream;
       audioContextRef.current = audioContext;
       setMicState("listening");
-      window.dispatchEvent(new CustomEvent("giftstory:music-duck", {
-        detail: { duck: true },
-      }));
+      window.dispatchEvent(new CustomEvent("giftstory:music-duck", { detail: { duck: true } }));
 
       const tick = () => {
         analyser.getByteTimeDomainData(samples);
@@ -247,213 +435,47 @@ export function CakeSection({
     }
   }
 
-  const stats = useMemo(
-    () => getAgeStats(section.content.birthDate, now),
-    [now, section.content.birthDate],
-  );
-  const candleNumbers =
-    section.content.candleNumbers ?? (stats.years === null ? "" : String(stats.years));
-  const metricItems = [
-    ["Years", stats.years],
-    ["Days", stats.days],
-    ["Hours", stats.hours],
-    ["Minutes", stats.minutes],
-  ] as const;
+  const stats = useMemo(() => getAgeStats(section.content.birthDate, now), [now, section.content.birthDate]);
+  const statsLabel =
+    stats.years === null
+      ? undefined
+      : `${formatNumber(stats.years)} years, ${formatNumber(stats.days)} days, ${formatNumber(stats.hours)} hours, ${formatNumber(stats.minutes)} minutes`;
+  const blownMessage = section.content.blownMessage ?? "Your wish is always special to me 💕";
+  const heading = getCakeDisplayTitle(section.content.title, displayName);
+  const subtitle = section.content.subtitle ?? "The World Has Been Better Since ❤️";
+  const ageDigits = useMemo(() => {
+    const explicit = section.content.candleNumbers?.trim();
+    if (explicit) {
+      return explicit.split("");
+    }
+
+    return stats.years !== null ? String(stats.years).split("") : ["2", "0"];
+  }, [section.content.candleNumbers, stats.years]);
 
   return (
-    <StageFrame
-      className="min-h-[calc(100svh-7rem)] py-10 sm:py-12"
-      aria-labelledby={`${section.id}-title`}
-    >
-      <StageTitle
-        id={`${section.id}-title`}
-        className="max-w-5xl text-[clamp(2.25rem,8vw,4.35rem)]"
-      >
-        {section.content.title.replace("{name}", displayName)}
-      </StageTitle>
-      <StageKicker className="mt-4 max-w-2xl">
-        {section.content.subtitle ?? "The world has been better since you arrived."}
-      </StageKicker>
-
-      <div className="mt-6 grid w-full max-w-4xl grid-cols-2 gap-3 px-1 sm:gap-4 lg:grid-cols-4">
-        {metricItems.map(([label, value]) => (
-          <div
-            key={label}
-            className="min-w-0 rounded-2xl border border-[#7a4d24]/55 bg-[#09060b]/52 px-3 py-4 shadow-[0_14px_36px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.06)]"
-          >
-            <p className="min-w-0 whitespace-nowrap text-center text-[clamp(1.7rem,7vw,3rem)] font-black leading-none text-[#ffd85a] drop-shadow-[0_0_24px_rgba(255,216,90,0.32)]">
-              {formatNumber(value)}
-            </p>
-            <p className="mt-2 text-center text-[0.68rem] font-black uppercase tracking-[0.24em] text-[#b98536]">
-              {label}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <motion.button
-        type="button"
-        data-journey-no-swipe
-        aria-label="Blow out the birthday candles"
-        aria-pressed={candlesBlown}
-        className="group relative mx-auto mt-6 h-[20rem] w-[min(84vw,23rem)] touch-manipulation rounded-[2rem] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/70"
-        onClick={blowOutCandles}
-        whileHover={reducedMotion || candlesBlown ? undefined : { y: -3, scale: 1.01 }}
-        whileTap={reducedMotion || candlesBlown ? undefined : { scale: 0.985 }}
-        animate={
-          candlesBlown && !reducedMotion
-            ? { y: [0, -4, 0], scale: [1, 1.012, 1] }
-            : undefined
-        }
-        transition={{ duration: 0.38, ease: "easeOut" }}
-      >
-        <span
-          aria-hidden
-          className="absolute left-1/2 top-[4.8rem] h-44 w-44 -translate-x-1/2 rounded-full bg-[#ffd85a]/18 blur-3xl"
-        />
-        <span
-          aria-hidden
-          className="absolute bottom-5 left-1/2 h-5 w-[82%] -translate-x-1/2 rounded-full bg-[#e8edf7] shadow-[0_8px_22px_rgba(0,0,0,0.28)]"
-        />
-        <span
-          aria-hidden
-          className="absolute bottom-4 left-1/2 h-4 w-[70%] -translate-x-1/2 rounded-full bg-black/34 blur-xl"
-        />
-
-        <span
-          aria-hidden
-          className="absolute bottom-[3.1rem] left-1/2 h-[5.3rem] w-[76%] -translate-x-1/2 rounded-[1.35rem] border border-white/14 bg-gradient-to-b from-[#ff9fc7] via-[#f169a8] to-[#d93783] shadow-[0_24px_48px_rgba(0,0,0,0.34),inset_0_2px_0_rgba(255,255,255,0.34),inset_0_-18px_24px_rgba(115,9,58,0.24)]"
-        >
-          <span className="absolute left-0 top-[42%] h-[26%] w-full bg-gradient-to-r from-white/5 via-white/26 to-white/5" />
-          <span className="absolute inset-x-5 bottom-4 flex justify-between">
-            {[0, 1, 2, 3].map((dot) => (
-              <span key={dot} className="h-2 w-2 rounded-full bg-white/75" />
-            ))}
-          </span>
-        </span>
-        <span
-          aria-hidden
-          className="absolute bottom-[8rem] left-1/2 h-[3.2rem] w-[63%] -translate-x-1/2 rounded-t-[1.15rem] border border-white/14 bg-gradient-to-b from-[#ffd4e7] via-[#ff91be] to-[#f061a1] shadow-[0_14px_28px_rgba(0,0,0,0.22),inset_0_2px_0_rgba(255,255,255,0.45)]"
-        />
-        <span
-          aria-hidden
-          className="absolute bottom-[10.95rem] left-1/2 h-[3.6rem] w-[48%] -translate-x-1/2 rounded-t-[1.05rem] border border-white/14 bg-gradient-to-b from-[#fff0f6] via-[#ffadd0] to-[#ff7db4] shadow-[0_14px_30px_rgba(0,0,0,0.22),inset_0_2px_0_rgba(255,255,255,0.48)]"
-        />
-        <span
-          aria-hidden
-          className="absolute bottom-[10.76rem] left-1/2 h-4 w-[54%] -translate-x-1/2 rounded-full bg-[#ffbfd8] shadow-[inset_0_2px_0_rgba(255,255,255,0.4)]"
-        />
-
-        <span
-          aria-hidden
-          className="absolute bottom-[13.6rem] left-1/2 z-20 flex -translate-x-1/2 items-end justify-center gap-2"
-        >
-          {candleSlots.slice(0, 2).map((slot, index) => (
-            <span
-              key={slot}
-              className="relative h-14 w-3 rounded-sm bg-[repeating-linear-gradient(45deg,#fff_0,#fff_5px,#ff5c9d_5px,#ff5c9d_9px)] shadow-[0_8px_12px_rgba(0,0,0,0.18)]"
-            >
-              {candlesBlown ? <SmokeWisp index={index} /> : <CandleFlame index={index} reducedMotion={reducedMotion} />}
-            </span>
-          ))}
-          {candleNumbers.split("").slice(0, 3).map((digit, index) => (
-            <span
-              key={`${digit}-${index}`}
-              className="relative flex h-16 w-10 items-center justify-center rounded-lg border border-white/18 bg-gradient-to-b from-[#ffe1ee] to-[#ff9fc7] text-2xl font-black text-[#b31661] shadow-[0_10px_20px_rgba(0,0,0,0.18),inset_0_2px_0_rgba(255,255,255,0.42)]"
-            >
-              {!candlesBlown ? (
-                <CandleFlame
-                  index={index + 2}
-                  reducedMotion={reducedMotion}
-                />
-              ) : (
-                <SmokeWisp index={index + 2} />
-              )}
-              {digit}
-            </span>
-          ))}
-          {candleSlots.slice(2).map((slot, index) => (
-            <span
-              key={slot}
-              className="relative h-14 w-3 rounded-sm bg-[repeating-linear-gradient(45deg,#fff_0,#fff_5px,#ff5c9d_5px,#ff5c9d_9px)] shadow-[0_8px_12px_rgba(0,0,0,0.18)]"
-            >
-              {candlesBlown ? (
-                <SmokeWisp index={index + 5} />
-              ) : (
-                <CandleFlame
-                  index={index + 5}
-                  reducedMotion={reducedMotion}
-                />
-              )}
-            </span>
-          ))}
-        </span>
-
-        {candlesBlown
-          ? celebrationSparkles.map(([left, top, size, delay]) => (
-              <motion.span
-                key={`${left}-${top}`}
-                aria-hidden
-                className="absolute z-30 rounded-full bg-[#fff4a8] shadow-[0_0_18px_rgba(255,216,90,0.85)]"
-                style={{ left, top, width: size, height: size }}
-                initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.4 }}
-                animate={{ opacity: reducedMotion ? 0.85 : [0, 1, 0], y: reducedMotion ? 0 : -28, scale: reducedMotion ? 1 : [0.5, 1.35, 0.7] }}
-                transition={{ duration: 1.25, delay, ease: "easeOut" }}
-              />
-            ))
-          : null}
-      </motion.button>
-
-      <p
-        className="mt-2 min-h-11 rounded-full border border-[#6f411d]/70 bg-[#09060b]/56 px-5 py-3 text-sm font-black text-[#c99755] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-        aria-live="polite"
-      >
-        {candlesBlown
-          ? section.content.blownMessage ?? "Make a wish."
-          : section.content.tapInstruction ?? "Tap the cake to blow out the candles."}
-      </p>
-
-      {!candlesBlown ? (
-        <div className="mt-4 flex w-full max-w-sm flex-col items-center gap-3">
-          <GoldButton
-            type="button"
-            onClick={() => void startListening()}
-            disabled={micState === "requesting" || micState === "listening"}
-          >
-            <Mic aria-hidden className="mr-2 h-4 w-4" />
-            {micState === "listening"
-              ? "Listening..."
-              : micState === "requesting"
-                ? "Requesting microphone..."
-                : "Blow with microphone"}
-          </GoldButton>
-          <div
-            className="h-2 w-full overflow-hidden rounded-full bg-white/10"
-            aria-hidden={micState !== "listening"}
-          >
-            <span
-              className="block h-full rounded-full bg-[#ffd85a] shadow-[0_0_18px_rgba(255,216,90,0.6)] transition-[width]"
-              style={{ width: `${Math.round(inputLevel * 100)}%` }}
-            />
-          </div>
-          <p className="min-h-5 text-xs font-bold text-[#b98b4a]" aria-live="polite">
-            {micState === "denied"
-              ? "Microphone was blocked. Tap the cake instead."
-              : micState === "unsupported"
-                ? "Microphone is unavailable here. Tap the cake instead."
-                : micState === "listening"
-                  ? "Blow steadily toward your microphone."
-                  : ""}
-          </p>
-        </div>
-      ) : null}
-
-      {candlesBlown ? (
-        <GoldButton type="button" className="mt-5" onClick={onContinue}>
-          <Sparkles aria-hidden className="mr-2 h-4 w-4" />
-          {section.content.buttonLabel ?? "See the memories"}
-        </GoldButton>
-      ) : null}
-    </StageFrame>
+    <CakeSceneView
+      title={heading}
+      subtitle={subtitle}
+      phase={phase}
+      wobbleKey={wobbleKey}
+      inputLevel={inputLevel}
+      micState={micState}
+      tapInstruction={section.content.tapInstruction}
+      blownMessage={blownMessage}
+      buttonLabel={section.content.buttonLabel}
+      statsLabel={statsLabel}
+      years={stats.years}
+      days={stats.days}
+      hours={stats.hours}
+      minutes={stats.minutes}
+      cakeId={section.content.cakeId}
+      ageDigits={ageDigits}
+      reducedMotion={reducedMotion}
+      titleId={`${section.id}-title`}
+      onCakeClick={blowOutCandles}
+      onMicClick={() => void startListening()}
+      onRelight={relightCandles}
+      onContinue={onContinue}
+    />
   );
 }

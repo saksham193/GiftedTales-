@@ -1,91 +1,114 @@
-import Image from "next/image";
 import Link from "next/link";
 import {
+  Cake,
   Gift,
+  HeartHandshake,
   LayoutDashboard,
   MoonStar,
-  PartyPopper,
-  Sparkles,
 } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { GiftedTalesLogo } from "@/components/branding/gifted-tales-logo";
+import { ExperienceFeatures } from "@/components/home/experience-features";
+import { HomepageHero } from "@/components/home/homepage-hero";
+import { JourneyTimeline } from "@/components/home/journey-timeline";
+import { OccasionCard, type HomeOccasion } from "@/components/home/occasion-card";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 
-const occasions = [
+const occasions: HomeOccasion[] = [
   {
     title: "Birthday",
     status: "Live",
     description: "A glowing surprise journey with PIN, cake, wishes and a letter.",
-    icon: PartyPopper,
+    icon: Cake,
+    accent: "Candles, wishes and wonder",
   },
   {
     title: "Friendship",
     status: "Live",
     description: "Warm memories and kind words for the people who make life lighter.",
-    icon: Sparkles,
+    icon: HeartHandshake,
+    accent: "For the ones who stay",
   },
   {
     title: "Anniversary",
     status: "Soon",
     description: "A polished keepsake for milestones, vows and shared timelines.",
     icon: MoonStar,
+    accent: "Moonlit moments",
   },
-];
-
-const steps = [
-  "Choose a theme",
-  "Add memories",
-  "Preview the journey",
-  "Share one private link",
 ];
 
 export default function HomePage() {
   return (
-    <main className="min-h-svh overflow-hidden bg-[#0b0614] text-[#f8e6ff]">
-      <nav className="sticky top-0 z-20 border-b border-white/10 bg-[#160929]/86 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5">
-          <Link href="/" className="flex items-center gap-3 font-black">
-            <Image
-              src="/favicon.svg"
-              alt=""
-              width={30}
-              height={30}
-              className="drop-shadow-[0_0_18px_rgba(255,79,145,0.45)]"
-            />
-            <span>GiftStory</span>
+    <main className="relative isolate min-h-svh overflow-x-hidden bg-[var(--gifted-bg)] text-[var(--gifted-ivory)]">
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 -z-10 bg-[radial-gradient(circle_at_16%_8%,rgba(220,74,143,0.2),transparent_24%),radial-gradient(circle_at_84%_12%,rgba(235,181,103,0.16),transparent_22%),radial-gradient(circle_at_50%_56%,rgba(126,51,185,0.16),transparent_30%),radial-gradient(circle_at_52%_100%,rgba(106,15,39,0.34),transparent_42%),linear-gradient(180deg,#07040b_0%,#120716_48%,#070409_100%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-[36rem] bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.08),transparent_72%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 -z-10 opacity-[0.045] [background-image:linear-gradient(rgba(255,255,255,0.6)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.45)_1px,transparent_1px)] [background-size:72px_72px]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-16 -z-10 h-40 bg-[linear-gradient(180deg,rgba(235,181,103,0.08),transparent)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed left-8 top-24 h-20 w-20 rounded-full border border-white/10 bg-white/[0.03] blur-[1px]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed right-8 top-[28rem] h-24 w-24 rounded-full border border-white/10 bg-white/[0.03] blur-[1px]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed left-[12%] top-[18rem] h-2 w-2 rounded-full bg-[var(--gifted-gold-soft)] opacity-80 shadow-[0_0_24px_10px_rgba(235,181,103,0.14)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed right-[14%] top-[24rem] h-1.5 w-1.5 rounded-full bg-[var(--gifted-rose-soft)] opacity-85 shadow-[0_0_20px_8px_rgba(255,93,157,0.12)]"
+      />
+
+      <nav className="sticky top-0 z-20 border-b border-white/10 bg-[#0b0610]/88 shadow-[0_16px_52px_rgba(0,0,0,0.3)] backdrop-blur-2xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-5">
+          <Link
+            href="/"
+            aria-label="Gifted Tales home"
+            className="min-w-0 rounded-sm focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f1bf7c]/35"
+          >
+            <GiftedTalesLogo variant="compact" />
           </Link>
-          <div className="hidden items-center gap-8 text-sm font-bold text-[#cab7df] md:flex">
-            <Link href="/templates" className="hover:text-white">
+          <div className="hidden items-center gap-8 text-sm font-bold text-[var(--gifted-muted)] md:flex">
+            <Link href="/templates" className="transition hover:text-[var(--gifted-gold-soft)]">
               Occasions
             </Link>
-            <a href="#how-it-works" className="hover:text-white">
+            <a href="#how-it-works" className="transition hover:text-[var(--gifted-gold-soft)]">
               How it works
             </a>
-            <a href="#pricing" className="hover:text-white">
+            <a href="#pricing" className="transition hover:text-[var(--gifted-gold-soft)]">
               Pricing
             </a>
-            <a href="#faq" className="hover:text-white">
+            <a href="#faq" className="transition hover:text-[var(--gifted-gold-soft)]">
               FAQ
             </a>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               href="/admin"
+              aria-label="Open dashboard"
               className={buttonVariants({
                 size: "lg",
                 className:
-                  "rounded-full bg-gradient-to-r from-[#f052d4] to-[#884dff] px-5 text-white shadow-[0_0_24px_rgba(160,72,255,0.36)] hover:brightness-110",
+                  "h-10 rounded-full border border-white/10 bg-[linear-gradient(135deg,#f252a2_0%,#d65fdc_48%,#9d67ff_100%)] px-4 text-white shadow-[0_0_30px_rgba(208,84,255,0.28),inset_0_1px_0_rgba(255,255,255,0.24)] hover:-translate-y-0.5 hover:brightness-110 focus-visible:ring-[#f1bf7c]/50 motion-reduce:hover:translate-y-0 sm:px-5",
               })}
             >
-              <LayoutDashboard className="mr-2 h-4 w-4" />
-              Dashboard
+              <LayoutDashboard aria-hidden="true" className="mr-0 h-4 w-4 sm:mr-2" />
+              <span className="hidden sm:inline">Dashboard</span>
             </Link>
             <Link
               href="/gift/demo-birthday"
@@ -93,7 +116,7 @@ export default function HomePage() {
                 size: "lg",
                 variant: "outline",
                 className:
-                  "hidden rounded-full border-white/20 bg-white/8 px-5 text-white hover:bg-white/14 sm:inline-flex",
+                  "hidden h-10 rounded-full border-[color-mix(in_srgb,var(--gifted-gold)_32%,transparent)] bg-white/[0.075] px-5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.11)] hover:-translate-y-0.5 hover:bg-white/[0.13] hover:text-[var(--gifted-gold-soft)] motion-reduce:hover:translate-y-0 sm:inline-flex",
               })}
             >
               Create now
@@ -102,143 +125,115 @@ export default function HomePage() {
         </div>
       </nav>
 
-      <section className="relative mx-auto flex min-h-[calc(100svh-4rem)] max-w-7xl flex-col items-center px-5 pb-20 pt-20 text-center">
+      <HomepageHero />
+      <ExperienceFeatures />
+
+      <div
+        aria-hidden="true"
+        className="relative mx-auto h-px max-w-6xl overflow-hidden bg-[linear-gradient(90deg,transparent,rgba(235,181,103,0.28),rgba(255,93,157,0.28),transparent)]"
+      >
+        <span className="absolute inset-y-0 left-1/2 h-full w-24 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.24),transparent)] blur-md" />
+      </div>
+
+      <section
+        className="relative mx-auto w-full max-w-7xl px-5 py-16 sm:py-20"
+        aria-labelledby="occasions-title"
+      >
         <div
-          aria-hidden
-          className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_10%,rgba(190,77,255,0.28),transparent_34%),radial-gradient(circle_at_50%_100%,rgba(114,18,44,0.45),transparent_42%)]"
+          aria-hidden="true"
+          className="pointer-events-none absolute left-4 top-10 h-32 w-32 rounded-full bg-[radial-gradient(circle,rgba(255,93,157,0.12),transparent_66%)] blur-xl"
         />
-        <Badge className="rounded-full border border-[#ad72d6]/80 bg-white/10 px-5 py-2 text-[#f5d4ff]">
-          <Sparkles className="mr-2 h-4 w-4 text-[#ffd85a]" />
-          A gift they will never forget
-        </Badge>
-
-        <h1 className="mt-7 max-w-4xl text-balance font-serif text-5xl font-black leading-tight text-[#fff3ff] sm:text-7xl">
-          Build a <span className="italic text-[#f3b1ff]">magical</span> birthday
-          and anniversary gift website in minutes
-        </h1>
-
-        <p className="mt-6 max-w-2xl text-pretty text-lg font-medium leading-8 text-[#c9badc]">
-          Create a guided, interactive gift journey with a secret unlock, photo
-          memories, playful mini-surprises and a heartfelt letter. Personalize it,
-          preview it live and share one link.
-        </p>
-
-        <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-          <Link
-            className={buttonVariants({
-              size: "lg",
-              className:
-                "rounded-full bg-gradient-to-r from-[#f053d3] to-[#b96bff] px-9 text-white shadow-[0_18px_48px_rgba(208,84,255,0.28)] hover:brightness-110",
-            })}
-            href="/admin"
-          >
-            Create your journey
-          </Link>
-
-          <Link
-            className={buttonVariants({
-              size: "lg",
-              variant: "outline",
-              className:
-                "rounded-full border-white/18 bg-white/7 px-9 text-white hover:bg-white/14",
-            })}
-            href="/gift/demo-birthday"
-          >
-            See a live demo
-          </Link>
-        </div>
-
-        <section className="mt-28 w-full" aria-labelledby="occasions-title">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-4 top-24 h-40 w-40 rounded-full bg-[radial-gradient(circle,rgba(235,181,103,0.1),transparent_70%)] blur-2xl"
+        />
+        <div className="mx-auto max-w-3xl text-center">
+          <p className="text-xs font-black uppercase tracking-[0.34em] text-[var(--gifted-rose)]">
+            Occasion worlds
+          </p>
           <h2
             id="occasions-title"
-            className="font-serif text-4xl font-black text-[#ffe6ff] sm:text-5xl"
+            className="mt-4 text-balance font-heading text-4xl font-bold leading-tight text-[var(--gifted-ivory)] sm:text-5xl"
           >
-            Made for every occasion
+            Made for every occasion that deserves a story
           </h2>
-          <p className="mx-auto mt-4 max-w-xl text-[#c9badc]">
+          <p className="mx-auto mt-4 max-w-2xl text-pretty text-base leading-7 text-[var(--gifted-muted)] sm:text-lg">
             Birthday and friendship journeys are live today. More occasions are
             queued for the reusable section engine.
           </p>
+        </div>
 
-          <div className="mt-10 grid gap-5 md:grid-cols-3">
-            {occasions.map((occasion) => {
-              const Icon = occasion.icon;
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {occasions.map((occasion) => (
+            <OccasionCard key={occasion.title} occasion={occasion} />
+          ))}
+        </div>
+      </section>
 
-              return (
-                <Card
-                  key={occasion.title}
-                  className="rounded-lg border-[#783257]/80 bg-[#1c1028]/88 text-left text-[#f8e6ff] shadow-[0_18px_48px_rgba(0,0,0,0.22)]"
-                >
-                  <CardHeader>
-                    <div className="flex items-start justify-between gap-3">
-                      <Icon className="h-9 w-9 text-[#ffd85a]" />
-                      <span className="rounded-full border border-white/18 bg-white/10 px-3 py-1 text-xs font-black uppercase tracking-wide text-[#e8d9ff]">
-                        {occasion.status}
-                      </span>
-                    </div>
-                    <CardTitle className="mt-5 text-2xl text-white">
-                      {occasion.title}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <CardDescription className="leading-6 text-[#c9badc]">
-                      {occasion.description}
-                    </CardDescription>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
+      <JourneyTimeline />
 
-        <section
-          id="how-it-works"
-          className="mt-20 w-full border-t border-white/10 pt-12"
-          aria-labelledby="how-title"
-        >
-          <h2 id="how-title" className="font-serif text-3xl font-black">
-            A polished journey, without custom code
-          </h2>
-          <div className="mt-7 grid gap-3 sm:grid-cols-4">
-            {steps.map((step, index) => (
-              <div
-                key={step}
-                className="rounded-lg border border-white/10 bg-white/[0.06] p-5 text-left"
-              >
-                <p className="text-sm font-black text-[#ffd85a]">
-                  {String(index + 1).padStart(2, "0")}
-                </p>
-                <p className="mt-3 font-bold text-white">{step}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section
-          id="pricing"
-          className="mt-16 w-full rounded-lg border border-[#783257]/80 bg-[#160914]/78 p-8"
-          aria-labelledby="pricing-title"
-        >
-          <h2 id="pricing-title" className="font-serif text-3xl font-black">
+      <section
+        id="pricing"
+        className="relative mx-auto w-full max-w-5xl px-5 py-16 sm:py-20"
+        aria-labelledby="pricing-title"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-8 top-8 h-24 rounded-full bg-[radial-gradient(circle,rgba(235,181,103,0.13),transparent_70%)] blur-2xl"
+        />
+        <div className="relative overflow-hidden rounded-[1.75rem] border border-[color-mix(in_srgb,var(--gifted-gold)_34%,transparent)] bg-[linear-gradient(135deg,rgba(255,255,255,0.10),rgba(255,255,255,0.03)_52%,rgba(255,93,157,0.06))] p-7 text-center shadow-[0_34px_110px_rgba(0,0,0,0.44),inset_0_1px_0_rgba(255,255,255,0.14),inset_0_-1px_0_rgba(255,93,157,0.16)] backdrop-blur-xl sm:p-11">
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-12 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--gifted-gold),var(--gifted-rose),transparent)]"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute -right-16 -top-16 h-44 w-44 rounded-full bg-[radial-gradient(circle,rgba(255,93,157,0.18),transparent_64%)] blur-xl"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute -bottom-20 left-1/2 h-44 w-2/3 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(235,181,103,0.12),transparent_70%)] blur-2xl"
+          />
+          <span className="relative inline-flex rounded-full border border-[color-mix(in_srgb,var(--gifted-rose)_44%,transparent)] bg-[color-mix(in_srgb,var(--gifted-rose)_14%,transparent)] px-4 py-1.5 text-xs font-black uppercase tracking-[0.3em] text-[var(--gifted-rose-soft)] shadow-[0_0_24px_rgba(255,93,157,0.16)]">
+            Early access
+          </span>
+          <h2
+            id="pricing-title"
+            className="relative mt-5 font-heading text-4xl font-bold leading-tight text-[var(--gifted-ivory)] sm:text-5xl"
+          >
             Simple launch pricing
           </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-[#c9badc]">
-            The current build focuses on the public gift experience. Payments and
-            customer accounts are intentionally saved for a later milestone.
+          <p className="relative mx-auto mt-4 max-w-2xl text-pretty text-base leading-7 text-[var(--gifted-muted)] sm:text-lg">
+            The current build focuses on the public gift experience. Payments
+            and customer accounts are intentionally saved for a later milestone,
+            so there are no checkout flows or paid plans in this launch preview.
           </p>
-        </section>
-
-        <section id="faq" className="mt-10 pb-6 text-sm text-[#a99bbb]">
-          Demo content is fictional and safe for local development.
-        </section>
+        </div>
       </section>
+
+      <section
+        id="faq"
+        className="mx-auto w-full max-w-7xl px-5 pb-10 text-center text-sm text-[var(--gifted-muted)]"
+      >
+        Demo content is fictional and safe for local development.
+      </section>
+
+      <footer className="border-t border-[color-mix(in_srgb,var(--gifted-gold)_18%,transparent)] bg-black/10 px-5 py-10">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 text-center sm:flex-row sm:text-left">
+          <GiftedTalesLogo variant="footer" />
+          <p className="max-w-md text-sm leading-6 text-[var(--gifted-muted)]">
+            Premium interactive gift journeys, crafted for private memories and
+            meaningful surprises.
+          </p>
+        </div>
+      </footer>
 
       <Link
         href="/gift/demo-birthday"
         aria-label="Open the live demo gift"
-        className="fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-[#22d46b] text-[#042811] shadow-[0_18px_36px_rgba(34,212,107,0.28)] transition hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#22d46b]/45"
+        className="fixed bottom-5 right-5 z-30 flex h-14 w-14 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--gifted-gold)_46%,transparent)] bg-[linear-gradient(145deg,#16091a,#0b0610)] text-[var(--gifted-gold-soft)] shadow-[0_18px_44px_rgba(235,181,103,0.2),inset_0_1px_0_rgba(255,255,255,0.14)] transition hover:scale-105 hover:border-[var(--gifted-gold)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#f1bf7c]/45 motion-reduce:hover:scale-100"
       >
-        <Gift aria-hidden className="h-6 w-6" />
+        <Gift aria-hidden="true" className="h-6 w-6" />
       </Link>
     </main>
   );

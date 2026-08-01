@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
+const allowedDevOrigins = ["192.168.31.67"];
+
 const nextConfig: NextConfig = {
-	/* config options here */
+  allowedDevOrigins,
 };
 
 export default nextConfig;

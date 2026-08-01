@@ -4,13 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useReducedMotion } from "motion/react";
 
+import { SceneEnvironment } from "@/components/gift/design/scene-environment";
+import { UtilityControls } from "@/components/gift/design/utility-controls";
 import { JourneyStage } from "@/components/gift/journey/journey-stage";
 import {
-  FireflyField,
   HomeButton,
   MusicControl,
 } from "@/components/gift/journey/journey-visuals";
 import { useGiftJourney } from "@/components/gift/journey/use-gift-journey";
+import { getSectionAtmosphere } from "@/lib/gifts/design/scene-atmospheres";
 import type { GiftExperienceMode } from "@/components/gift/journey/journey-types";
 import type { GiftConfig } from "@/types/gift";
 
@@ -84,52 +86,60 @@ export function GiftJourney({
 
   if (!state.isRestored) {
     return (
-      <main
-        className="relative flex min-h-svh items-center justify-center overflow-hidden bg-[#050309] px-5 text-center text-[#fff3bf]"
+      <SceneEnvironment
+        atmosphere="gift"
+        reducedMotion={reducedMotion}
+        themeId={gift.theme.id}
+        className="flex items-center justify-center px-5 text-center"
         style={themeStyle}
       >
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-[radial-gradient(circle_at_50%_28%,rgba(255,255,255,0.12),transparent_34%),radial-gradient(circle_at_15%_80%,rgba(249,168,212,0.18),transparent_28%)]"
-        />
         <div className="relative">
-          <span className="mx-auto mb-5 block h-10 w-10 animate-pulse rounded-full border border-white/25 bg-white/10 shadow-[0_0_40px_rgba(255,255,255,0.35)]" />
-          <p className="text-sm font-medium uppercase tracking-[0.3em] text-white/65">
+          <span className="mx-auto mb-5 block h-10 w-10 animate-pulse rounded-full border border-[var(--glass-border)] bg-[var(--glass)] shadow-[0_0_40px_rgba(216,166,78,0.28)]" />
+          <p className="font-sans text-sm font-medium uppercase tracking-[0.3em] text-[var(--ivory)]/65">
             Restoring your journey
           </p>
         </div>
-      </main>
+      </SceneEnvironment>
     );
   }
 
   if (state.sections.length === 0) {
     return (
-      <main
-        className="relative flex min-h-svh items-center justify-center overflow-hidden bg-[#050309] px-5 text-center text-[var(--gift-text)]"
+      <SceneEnvironment
+        atmosphere="gift"
+        reducedMotion={reducedMotion}
+        themeId={gift.theme.id}
+        className="flex items-center justify-center px-5 text-center"
         style={themeStyle}
       >
-        <FireflyField reducedMotion={reducedMotion} />
         <section className="max-w-md">
-          <p className="text-sm font-bold uppercase tracking-[0.3em] text-[#c79652]">
-            GiftStory
+          <p className="font-sans text-sm font-bold uppercase tracking-[0.3em] text-[var(--muted-rose)]">
+            Gifted Tales
           </p>
-          <h1 className="mt-4 text-4xl font-black text-[#ffd85a]">
+          <h1 className="mt-4 font-heading text-4xl font-bold text-[var(--gold-pale)]">
             This gift is not ready yet
           </h1>
-          <p className="mt-4 text-[#e8c98e]/75">
+          <p className="mt-4 font-sans text-[var(--muted-rose)]">
             The journey has no available stages right now.
           </p>
         </section>
-      </main>
+      </SceneEnvironment>
     );
   }
 
   const currentSection = state.sections[state.currentIndex];
+  const atmosphere = getSectionAtmosphere(currentSection);
   return (
+    <SceneEnvironment
+      atmosphere={atmosphere}
+      reducedMotion={reducedMotion}
+      themeId={gift.theme.id}
+      className="text-[var(--gift-text)]"
+      style={themeStyle}
+    >
     <main
       ref={shellRef}
-      className="relative min-h-svh overflow-hidden bg-[#050309] text-[var(--gift-text)]"
-      style={themeStyle}
+      className="gift-journey-main relative"
       onTouchStart={(event) => {
         if (isFormLikeTarget(event.target)) {
           return;
@@ -160,14 +170,14 @@ export function GiftJourney({
         }
       }}
     >
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_102%,rgba(82,10,14,0.74),transparent_42%),radial-gradient(circle_at_50%_35%,rgba(45,8,40,0.36),transparent_46%),linear-gradient(180deg,#050309_0%,#08040b_48%,#170409_100%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-1/2 bg-[radial-gradient(ellipse_at_bottom,rgba(96,16,18,0.46),transparent_62%)]" />
-      </div>
-      <FireflyField reducedMotion={reducedMotion} />
       {mode.type === "public" ? <HomeButton /> : null}
       <MusicControl audio={gift.audio} />
-      <div className="relative z-10 mx-auto min-h-svh w-full max-w-[120rem] px-[max(0.75rem,env(safe-area-inset-left))] py-[max(0.75rem,env(safe-area-inset-top))]">
+      <UtilityControls
+        canGoBack={state.canGoBack}
+        onPrevious={actions.goPrevious}
+        onRestart={actions.restart}
+      />
+      <div className="gift-journey-content relative z-10 mx-auto w-full max-w-[120rem] px-[max(0.75rem,env(safe-area-inset-left))] py-[max(0.75rem,env(safe-area-inset-top))]">
         <JourneyStage
           gift={gift}
           mode={mode}
@@ -183,5 +193,6 @@ export function GiftJourney({
         </p>
       </div>
     </main>
+    </SceneEnvironment>
   );
 }

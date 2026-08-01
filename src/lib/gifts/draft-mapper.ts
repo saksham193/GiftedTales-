@@ -202,10 +202,10 @@ export function buildGiftThemeConfig(draft: JourneyBuilderDraft) {
   return {
     id: theme.id,
     name: theme.title,
-    background: theme.background,
-    primary: theme.accent,
-    secondary: theme.glow,
-    text: "#fff3bf",
+    background: theme.fallbackGradient,
+    primary: theme.palette.primary,
+    secondary: theme.palette.secondary,
+    text: theme.palette.text,
   };
 }
 
@@ -215,7 +215,7 @@ export function buildDraftSections(
   const sectionContent: Record<DraftSectionKey, Record<string, unknown>> = {
     recipient: {
       title: "Secret code",
-      subtitle: draft.pinHint || "Enter the secret code",
+      subtitle: "Enter the secret code to continue",
       pinHint: draft.pinHint,
       birthday: draft.birthday,
       recipientName: draft.recipientName,
@@ -355,7 +355,7 @@ export function buildDraftSections(
     section_type: sectionTypeByKey[builderKey],
     title: titleByKey[builderKey],
     section_order: orderByKey[builderKey],
-    is_enabled: !["theme", "mood", "wishes"].includes(builderKey) &&
+    is_enabled: !["theme", "mood"].includes(builderKey) &&
       (builderKey !== "recipient" || draft.pinEnabled),
     content: json(sectionContent[builderKey]),
   }));
@@ -446,7 +446,9 @@ export function mapDraftRowsToBuilderDraft({
 
   const theme = contentByKey.get("theme");
   if (theme) {
-    draft.themeId = stringValue(theme.themeId, draft.themeId) as BuilderDraft["themeId"];
+    draft.themeId = getThemeOption(
+      stringValue(theme.themeId, draft.themeId),
+    ).id;
   }
 
   const wrap = contentByKey.get("wrap");

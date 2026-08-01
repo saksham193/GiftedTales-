@@ -1,5 +1,7 @@
 "use client";
 
+/* eslint-disable @next/next/no-img-element -- Theme selector uses generated local WebP thumbnails. */
+
 import Link from "next/link";
 import type { CSSProperties, ChangeEvent, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
@@ -51,6 +53,8 @@ import {
   requestMediaUploadAction,
   saveGiftDraftAction,
 } from "@/lib/gifts/draft-actions";
+import { publishGiftAction } from "@/lib/gifts/publish-actions";
+import { PublishSuccessDialog } from "@/components/admin/publish-success-dialog";
 import type {
   DraftMediaReference,
 } from "@/lib/gifts/draft-schema";
@@ -399,6 +403,8 @@ export function JourneyBuilder({
     {},
   );
   const [isOpeningPreview, setIsOpeningPreview] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [publishedLink, setPublishedLink] = useState<{ url: string; slug: string } | null>(null);
   const pendingSaveRef = useRef<SaveQueueBatch | null>(null);
   const saveWorkerRef = useRef<Promise<void> | null>(null);
   const mountedRef = useRef(false);
@@ -804,6 +810,53 @@ export function JourneyBuilder({
     setIsOpeningPreview(false);
   }
 
+  async function publishJourney() {
+    if (isPublishing) {
+      return;
+    }
+
+    if (hasBusyUpload()) {
+      setSaveStatus("failed");
+      setSaveMessage("Wait for the active upload to finish before creating the link.");
+      return;
+    }
+
+    if (hasFailedUpload()) {
+      setSaveStatus("failed");
+      setSaveMessage("Resolve the failed upload before creating the link.");
+      return;
+    }
+
+    setIsPublishing(true);
+    setSaveStatus("saving");
+    setSaveMessage("Saving before creating your link...");
+
+    const saveResult = await saveDraft();
+
+    if (!saveResult.ok) {
+      setIsPublishing(false);
+      setSaveStatus("failed");
+      setSaveMessage(saveResult.message);
+      return;
+    }
+
+    setSaveMessage("Creating your shareable link...");
+
+    const publishResult = await publishGiftAction(saveResult.giftId);
+
+    setIsPublishing(false);
+
+    if (!publishResult.ok) {
+      setSaveStatus("failed");
+      setSaveMessage(publishResult.message);
+      return;
+    }
+
+    setSaveStatus("saved");
+    setSaveMessage(`Live at ${publishResult.url}`);
+    setPublishedLink({ url: publishResult.url, slug: publishResult.slug });
+  }
+
   async function attachFinalizedMedia(
     uploadKey: string,
     target: MediaTarget,
@@ -1196,10 +1249,14 @@ export function JourneyBuilder({
                 </Button>
                 <Button
                   type="button"
-                  onClick={() => void saveDraft({ finalStep: true })}
-                  className="h-12 rounded-full bg-[#ec1983] px-9 text-sm font-black text-white shadow-[0_16px_42px_rgba(236,25,131,0.38)] hover:bg-[#f02c91]"
+                  disabled={isPublishing}
+                  onClick={() => void publishJourney()}
+                  className="h-12 rounded-full bg-[#ec1983] px-9 text-sm font-black text-white shadow-[0_16px_42px_rgba(236,25,131,0.38)] hover:bg-[#f02c91] disabled:opacity-60"
                 >
-                  Create
+                  {isPublishing ? (
+                    <Loader2 aria-hidden className="mr-2 h-4 w-4 animate-spin" />
+                  ) : null}
+                  {isPublishing ? "Creating link..." : "Create"}
                 </Button>
               </>
             ) : (
@@ -1245,6 +1302,14 @@ export function JourneyBuilder({
         stepIndex={stepIndex}
         onStepDelta={moveStep}
       />
+
+      {publishedLink ? (
+        <PublishSuccessDialog
+          url={publishedLink.url}
+          recipientName={draft.recipientName}
+          onClose={() => setPublishedLink(null)}
+        />
+      ) : null}
     </main>
   );
 }
@@ -2137,22 +2202,26 @@ function ThemePreview({ themeId }: { themeId: ThemeId }) {
   return (
     <div
       aria-hidden
-      className="relative h-20 overflow-hidden rounded-lg border border-white/7"
-      style={{ background: theme.background }}
+      className="relative h-20 overflow-hidden rounded-lg border border-white/10 bg-[#09050d]"
+      style={{ background: theme.fallbackGradient }}
     >
-      {[0, 1, 2, 3].map((dot) => (
-        <span
-          key={dot}
-          className="absolute h-4 w-4 rounded-full"
-          style={{
-            left: `${18 + dot * 18}%`,
-            top: `${26 + (dot % 2) * 26}%`,
-            backgroundColor: theme.glow,
-            boxShadow: `0 0 20px 7px ${theme.glow}44`,
-          }}
-        />
-      ))}
-      <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-2xl">
+      <img
+        src={theme.assets.thumbnail}
+        alt=""
+        draggable={false}
+        loading="lazy"
+        decoding="async"
+        className="absolute inset-0 h-full w-full object-cover"
+        style={{ objectPosition: theme.background.previewPosition }}
+        onError={(event) => {
+          event.currentTarget.style.display = "none";
+        }}
+      />
+      <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.02),rgba(0,0,0,0.28))]" />
+      <span
+        className="absolute left-3 top-3 rounded-full border border-white/18 bg-black/42 px-2 py-1 text-[0.62rem] font-black uppercase tracking-[0.16em] text-white shadow-[0_0_22px_rgba(0,0,0,0.3)]"
+        style={{ color: theme.palette.text }}
+      >
         {theme.icon}
       </span>
     </div>

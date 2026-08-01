@@ -1,3 +1,5 @@
+import type { GiftThemeId } from "@/lib/gifts/design/theme-types";
+
 export type Occasion = "birthday" | "friendship" | "anniversary";
 
 export type GiftStatus = "draft" | "published" | "archived";
@@ -30,6 +32,7 @@ export interface GiftRecipient {
 }
 
 export interface GiftTheme {
+  id: GiftThemeId;
   name: string;
   background: string;
   primary: string;
@@ -62,6 +65,7 @@ export interface CurtainSectionContent {
 export interface PinSectionContent {
   title: string;
   subtitle?: string;
+  pinHint?: string;
   pinLength?: number;
   showDemoPin?: boolean;
   legacyDemoPin?: string;
@@ -98,6 +102,7 @@ export interface CakeSectionContent {
   recipientDisplayName?: string;
   birthDate: string;
   candleNumbers?: string;
+  cakeId?: "classic-pink" | "chocolate" | "vanilla" | "rainbow" | "red-velvet";
   tapInstruction?: string;
   blownMessage?: string;
   buttonLabel?: string;

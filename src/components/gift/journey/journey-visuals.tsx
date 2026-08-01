@@ -4,29 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import { ArrowLeft, Music2, VolumeX } from "lucide-react";
-import { motion } from "motion/react";
 
-import { Button } from "@/components/ui/button";
+import { AmbientParticles } from "@/components/gift/design/ambient-particles";
+import { PremiumButton } from "@/components/gift/design/premium-button";
+import { SceneKicker, SceneTitle } from "@/components/gift/design/scene-heading";
+import type { SceneAtmosphere } from "@/lib/gifts/design/scene-atmospheres";
 import { cn } from "@/lib/utils";
-
-const fireflies = [
-  ["4%", "22%", "0.95", "1.8rem", "0s"],
-  ["8%", "64%", "0.82", "1.35rem", "0.4s"],
-  ["13%", "14%", "0.5", "1.1rem", "1.1s"],
-  ["18%", "84%", "0.75", "1.9rem", "0.7s"],
-  ["26%", "33%", "0.5", "1.25rem", "1.5s"],
-  ["31%", "9%", "0.88", "1.65rem", "0.2s"],
-  ["39%", "73%", "0.72", "1.45rem", "1.8s"],
-  ["48%", "17%", "0.62", "1.2rem", "0.9s"],
-  ["54%", "58%", "0.66", "1.4rem", "1.4s"],
-  ["61%", "82%", "0.92", "1.75rem", "0.5s"],
-  ["68%", "28%", "0.52", "1.15rem", "1.7s"],
-  ["73%", "63%", "0.72", "1.5rem", "0.8s"],
-  ["80%", "12%", "0.76", "1.7rem", "1.2s"],
-  ["84%", "50%", "0.54", "1.2rem", "0.3s"],
-  ["91%", "35%", "0.84", "1.55rem", "1.6s"],
-  ["96%", "79%", "0.8", "1.8rem", "0.6s"],
-] as const;
 
 type OscillatorBundle = {
   context: AudioContext;
@@ -39,53 +22,47 @@ type AudioWindow = Window &
     webkitAudioContext?: typeof AudioContext;
   };
 
-export function FireflyField({ reducedMotion }: { reducedMotion: boolean }) {
-  return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      {fireflies.map(([left, top, opacity, size, delay], index) => (
-        <motion.span
-          key={`${left}-${top}`}
-          className="absolute rounded-full bg-[#ffe666] shadow-[0_0_18px_6px_rgba(255,216,90,0.28)]"
-          style={{ left, top, opacity, width: size, height: size }}
-          animate={
-            reducedMotion
-              ? undefined
-              : {
-                  opacity: [Number(opacity) * 0.45, Number(opacity), Number(opacity) * 0.55],
-                  y: [0, index % 2 === 0 ? -12 : 10, 0],
-                  scale: [0.72, 1, 0.78],
-                }
-          }
-          transition={{
-            duration: 4.2 + (index % 5) * 0.6,
-            delay: Number.parseFloat(delay),
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-        >
-          <span className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#fff7a8]" />
-        </motion.span>
-      ))}
-    </div>
-  );
-}
-
 export function StageFrame({
   children,
   className,
+  atmosphere,
+  reducedMotion = false,
   ...props
 }: ComponentProps<"section"> & {
   children: ReactNode;
+  atmosphere?: SceneAtmosphere;
+  reducedMotion?: boolean;
 }) {
   return (
     <section
       {...props}
       className={cn(
-        "mx-auto flex min-h-[calc(100svh-8rem)] w-full max-w-5xl flex-col items-center justify-center px-4 py-16 text-center sm:min-h-[calc(100svh-7rem)]",
+        "gift-stage-frame relative isolate mx-auto flex w-full max-w-[88rem] flex-col items-center justify-center overflow-hidden rounded-[1.65rem] border border-[#d99645]/55 bg-[radial-gradient(circle_at_50%_38%,rgba(255,224,162,0.11),transparent_24%),radial-gradient(circle_at_50%_88%,rgba(217,79,130,0.16),transparent_36%),linear-gradient(180deg,rgba(10,6,12,0.86),rgba(19,7,14,0.91)_52%,rgba(48,10,24,0.88))] px-4 py-9 text-center font-sans shadow-[0_28px_90px_rgba(0,0,0,0.44),0_0_0_1px_rgba(255,236,188,0.04),inset_0_1px_0_rgba(255,245,232,0.11),inset_0_0_70px_rgba(255,133,177,0.045)] backdrop-blur-[2px] sm:rounded-[2rem] sm:px-8 sm:py-12 lg:px-12",
         className,
       )}
     >
-      {children}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(circle_at_18%_22%,rgba(240,200,117,0.14),transparent_18%),radial-gradient(circle_at_84%_18%,rgba(245,139,178,0.13),transparent_18%),radial-gradient(circle_at_78%_78%,rgba(216,166,78,0.1),transparent_20%)]"
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-[1px] z-0 rounded-[inherit] border border-white/[0.045]"
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-0 rounded-[inherit] bg-[linear-gradient(120deg,rgba(255,245,232,0.12),transparent_24%,transparent_74%,rgba(255,105,168,0.08))]"
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-5 top-0 z-0 h-px bg-[linear-gradient(90deg,transparent,rgba(255,224,162,0.68),rgba(255,111,168,0.42),transparent)]"
+      />
+      {atmosphere ? (
+        <AmbientParticles atmosphere={atmosphere} reducedMotion={reducedMotion} />
+      ) : null}
+      <div className="relative z-10 flex w-full flex-col items-center">
+        {children}
+      </div>
     </section>
   );
 }
@@ -97,16 +74,7 @@ export function StageKicker({
   children: ReactNode;
   className?: string;
 }) {
-  return (
-    <p
-      className={cn(
-        "text-sm font-bold leading-6 text-[#d0a15e] drop-shadow-[0_0_18px_rgba(255,216,90,0.28)]",
-        className,
-      )}
-    >
-      {children}
-    </p>
-  );
+  return <SceneKicker className={className}>{children}</SceneKicker>;
 }
 
 export function StageTitle({
@@ -119,15 +87,12 @@ export function StageTitle({
   className?: string;
 }) {
   return (
-    <h1
+    <SceneTitle
       id={id}
-      className={cn(
-        "text-balance text-4xl font-black leading-tight text-[#ffd85a] drop-shadow-[0_0_26px_rgba(255,216,90,0.32)] sm:text-5xl lg:text-6xl",
-        className,
-      )}
+      className={className}
     >
       {children}
-    </h1>
+    </SceneTitle>
   );
 }
 
@@ -135,17 +100,11 @@ export function GoldButton({
   className,
   children,
   ...props
-}: ComponentProps<typeof Button>) {
+}: ComponentProps<typeof PremiumButton>) {
   return (
-    <Button
-      {...props}
-      className={cn(
-        "min-h-12 rounded-full border border-[#b98536]/70 bg-[#09060b]/78 px-8 text-base font-extrabold text-[#ffe680] shadow-[0_0_26px_rgba(244,185,66,0.14),inset_0_1px_0_rgba(255,255,255,0.11)] transition duration-200 hover:border-[#ffd85a] hover:bg-[#160914] hover:text-[#fff2a8] focus-visible:ring-[#ffd85a]/80 disabled:opacity-45",
-        className,
-      )}
-    >
+    <PremiumButton {...props} className={className}>
       {children}
-    </Button>
+    </PremiumButton>
   );
 }
 
@@ -153,8 +112,8 @@ export function HomeButton() {
   return (
     <Link
       href="/"
-      aria-label="Return to GiftStory home"
-      className="fixed left-[max(0.75rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-[#b98536]/70 bg-[#09060b]/76 px-4 text-sm font-bold text-[#fff1c2] shadow-[0_0_24px_rgba(244,185,66,0.12)] backdrop-blur-md transition hover:border-[#ffd85a] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd85a]/80"
+      aria-label="Return to Gifted Tales home"
+      className="fixed left-[max(0.75rem,env(safe-area-inset-left))] top-[max(0.75rem,env(safe-area-inset-top))] z-30 inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--glass-border)] bg-[var(--glass)] px-4 font-sans text-sm font-bold text-[var(--ivory)] shadow-[0_0_24px_rgba(216,166,78,0.12)] backdrop-blur-md transition hover:border-[var(--gold-light)] hover:text-[var(--gold-pale)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-light)]/80"
     >
       <ArrowLeft aria-hidden className="h-4 w-4" />
       Home
@@ -208,6 +167,7 @@ export function MusicControl({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isUnavailable, setIsUnavailable] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
   const customAudioUrl =
     audio?.audioId === "custom" ? audio.customAudioUrl : undefined;
   const audioId = audio?.audioId;
@@ -286,6 +246,7 @@ export function MusicControl({
       try {
         await element.play();
         setIsPlaying(true);
+        setHasStarted(true);
         setIsUnavailable(false);
       } catch {
         audioRef.current = null;
@@ -316,6 +277,7 @@ export function MusicControl({
     }
 
     setIsPlaying(true);
+    setHasStarted(true);
     try {
       window.sessionStorage.setItem("giftstory:music-muted", "false");
     } catch {
@@ -351,18 +313,21 @@ export function MusicControl({
     };
   }, [isPlaying, startAudio]);
 
+  const controlLabel = isUnavailable
+    ? "Music unavailable"
+    : isPlaying
+      ? "Pause background music"
+      : hasStarted
+        ? "Play background music"
+        : "Start background music";
+
   return (
     <button
       type="button"
-      aria-label={
-        isUnavailable
-          ? "Music is unavailable"
-          : isPlaying
-            ? "Mute ambient music"
-            : "Play soundtrack"
-      }
+      aria-label={controlLabel}
       aria-pressed={isPlaying}
-      className="fixed bottom-[max(0.9rem,env(safe-area-inset-bottom))] right-[max(0.9rem,env(safe-area-inset-right))] z-30 flex h-12 w-12 items-center justify-center rounded-full border border-[#b98536]/70 bg-[#09060b]/78 text-[#bca4ff] shadow-[0_0_24px_rgba(244,185,66,0.16)] backdrop-blur-md transition hover:border-[#ffd85a] hover:text-[#ffe680] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffd85a]/80"
+      title={controlLabel}
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-full border border-[#b98536]/70 bg-[#09060b]/82 text-[var(--gold-pale)] shadow-[0_0_26px_rgba(216,166,78,0.2),0_16px_42px_rgba(0,0,0,0.34)] backdrop-blur-md transition hover:border-[var(--gold-light)] hover:text-[var(--ivory)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-light)]/80"
       onClick={() => {
         if (isPlaying) {
           stopAudio();

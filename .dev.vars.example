@@ -3,3 +3,7 @@
 # using `npm run dev`.
 NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+
+# Used to build shareable gift links + QR codes when a journey is published.
+# Set this to your production domain once deployed, e.g. https://giftedtales.com
+NEXT_PUBLIC_SITE_URL=http://localhost:3000

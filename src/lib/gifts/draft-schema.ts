@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { giftThemeIds } from "@/lib/gifts/design/theme-registry";
+
 export const giftMediaBucket = "gift-media";
 
 export const draftMediaKinds = [
@@ -101,18 +103,7 @@ export const journeyBuilderDraftSchema = z
     pinConfigured: z.boolean().default(false),
     pin: z.string().trim().regex(/^\d{0,4}$/).default(""),
     pinHint: text(120),
-    themeId: z.enum([
-      "classic",
-      "galaxy",
-      "emerald",
-      "frost",
-      "midnight",
-      "party",
-      "floating-hearts",
-      "neon-hearts",
-      "sparkle-hearts",
-      "two-hearts",
-    ]),
+    themeId: z.enum(giftThemeIds),
     giftType: z.enum(["box", "envelope"]),
     wrapId: z.enum(["classic-pink", "royal-gold", "mint-silver", "rainbow-pop"]),
     cakeId: z.enum([

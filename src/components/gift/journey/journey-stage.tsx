@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 
+import { SceneTransition } from "@/components/gift/design/scene-transition";
 import { renderGiftSection } from "@/components/gift/journey/section-registry";
 import type { GiftExperienceMode } from "@/components/gift/journey/journey-types";
 import type { GiftConfig, GiftSection } from "@/types/gift";
@@ -36,22 +37,15 @@ export function JourneyStage({
 
   return (
     <AnimatePresence custom={direction} mode="wait">
-      <motion.div
+      <SceneTransition
         key={section.id}
         ref={stageRef}
         tabIndex={-1}
         role="group"
         aria-label={`${section.title} stage`}
         className="outline-none"
-        custom={direction}
-        initial={reducedMotion ? false : { opacity: 0, x: direction * 36, scale: 0.985 }}
-        animate={{ opacity: 1, x: 0 }}
-        exit={
-          reducedMotion
-            ? undefined
-            : { opacity: 0, x: direction * -36, scale: 0.985 }
-        }
-        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
+        direction={direction}
+        reducedMotion={reducedMotion}
       >
         {renderGiftSection(section, {
           gift,
@@ -62,7 +56,7 @@ export function JourneyStage({
           onContinue,
           onRestart,
         })}
-      </motion.div>
+      </SceneTransition>
     </AnimatePresence>
   );
 }

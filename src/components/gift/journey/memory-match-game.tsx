@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Shuffle } from "lucide-react";
+import { Gift, Heart, Shuffle, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
 
 import { cn } from "@/lib/utils";
 import type { MemoryMatchPair } from "@/types/gift";
 
 const defaultPairs: MemoryMatchPair[] = [
-  { id: "balloon", label: "Balloon", symbol: "🎈" },
-  { id: "heart", label: "Heart", symbol: "💖" },
-  { id: "gift", label: "Gift", symbol: "🎁" },
+  { id: "spark", label: "Spark", symbol: "spark" },
+  { id: "heart", label: "Heart", symbol: "heart" },
+  { id: "gift", label: "Gift", symbol: "gift" },
 ];
 
 interface MemoryMatchCard {
@@ -40,8 +40,30 @@ function normalizePairs(pairs?: MemoryMatchPair[]) {
     ...pair,
     id: pair.id || `pair-${index + 1}`,
     label: pair.label || `Pair ${index + 1}`,
-    symbol: pair.symbol || defaultPairs[index]?.symbol || "✨",
+    symbol: pair.symbol || defaultPairs[index]?.symbol || "spark",
   }));
+}
+
+function MemoryCardSymbol({ symbol, label }: { symbol: string; label: string }) {
+  const normalized = symbol.toLowerCase();
+
+  if (normalized.includes("heart")) {
+    return <Heart aria-hidden className="h-9 w-9 fill-current" />;
+  }
+
+  if (normalized.includes("gift")) {
+    return <Gift aria-hidden className="h-9 w-9" />;
+  }
+
+  if (normalized.includes("spark") || normalized.includes("star")) {
+    return <Sparkles aria-hidden className="h-9 w-9" />;
+  }
+
+  return (
+    <span aria-hidden className="font-heading text-3xl font-bold">
+      {label.slice(0, 1).toUpperCase()}
+    </span>
+  );
 }
 
 function createDeck(pairs?: MemoryMatchPair[]): MemoryMatchCard[] {
@@ -74,10 +96,10 @@ function shuffleDeck(deck: MemoryMatchCard[]) {
 
 export function MemoryMatchGame({
   title = "Memory Match",
-  subtitle = "Find all the matching pairs ✨",
+  subtitle = "Find all the matching pairs",
   pairs,
   shuffleLabel = "Shuffle Again",
-  buttonLabel = "One Last Surprise ✨",
+  buttonLabel = "One Last Surprise",
   reducedMotion,
   previewMode = false,
   autoCompletePreview = false,
@@ -174,9 +196,7 @@ export function MemoryMatchGame({
       >
         {title}
       </h2>
-      <div aria-hidden className="mt-2 text-3xl">
-        🎀
-      </div>
+      <Sparkles aria-hidden className="mt-2 h-8 w-8 text-[var(--rose-light)]" />
       <p className="mt-5 text-sm font-black leading-5 text-[#d7b26a]">
         {subtitle}
       </p>
@@ -206,12 +226,12 @@ export function MemoryMatchGame({
               disabled={isResolving || isMatched}
               onClick={() => flipCard(card)}
               className={cn(
-                "relative aspect-[0.72] rounded-lg border-2 text-3xl font-black shadow-[0_14px_28px_rgba(0,0,0,0.28)] transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/65",
+                "relative aspect-[0.72] rounded-lg border-2 text-3xl font-black shadow-[0_14px_28px_rgba(0,0,0,0.28)] transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--gold-light)]/65",
                 isFlipped
-                  ? "border-[#66d46f] bg-[#12080b] text-[#ffe66f]"
-                  : "border-[#ff98c2] bg-gradient-to-br from-[#ff78ad] to-[#ec3f83] text-[#ffe5f1]",
+                  ? "border-[var(--gold-light)] bg-[#12080b] text-[var(--gold-pale)]"
+                  : "border-[var(--glass-border)] bg-gradient-to-br from-[var(--rose)] to-[var(--rose-dark)] text-[var(--ivory)]",
                 isMatched &&
-                  "border-[#78dc72] shadow-[0_0_0_2px_rgba(120,220,114,0.24),0_0_24px_rgba(255,216,90,0.22)]",
+                  "border-[var(--gold-light)] shadow-[0_0_0_2px_rgba(240,200,117,0.24),0_0_24px_rgba(216,166,78,0.22)]",
                 !reducedMotion && "duration-200 hover:-translate-y-0.5",
               )}
             >
@@ -226,11 +246,11 @@ export function MemoryMatchGame({
                   animate={{ opacity: 1, scale: 1 }}
                   className="flex h-full items-center justify-center"
                 >
-                  {card.symbol}
+                  <MemoryCardSymbol symbol={card.symbol} label={card.label} />
                 </motion.span>
               ) : (
                 <span aria-hidden className="flex h-full items-center justify-center">
-                  🎀
+                  <Gift className="h-8 w-8" />
                 </span>
               )}
             </button>
@@ -254,8 +274,8 @@ export function MemoryMatchGame({
 
       <div className="mt-4 min-h-7" aria-live="polite">
         {completed ? (
-          <p className="font-black text-[#ffe66f]">
-            🎉 All matched! 🎊
+          <p className="font-black text-[var(--gold-pale)]">
+            All matched
           </p>
         ) : (
           <p className="text-xs font-bold text-[#b98536]">
@@ -268,16 +288,16 @@ export function MemoryMatchGame({
         <div className="relative mt-2 w-full">
           {!reducedMotion ? (
             <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-7">
-              {["🎉", "✨", "💛", "🎊", "🌟"].map((particle, index) => (
+              {["spark-1", "spark-2", "spark-3", "spark-4", "spark-5"].map((particle, index) => (
                 <motion.span
                   key={`${particle}-${index}`}
-                  className="absolute text-lg"
+                  className="absolute text-[var(--gold-pale)]"
                   style={{ left: `${12 + index * 18}%` }}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: [0, 1, 0], y: [-4, -24, -36] }}
                   transition={{ duration: 1.8, delay: index * 0.12, repeat: Infinity }}
                 >
-                  {particle}
+                  <Sparkles aria-hidden className="h-4 w-4" />
                 </motion.span>
               ))}
             </div>

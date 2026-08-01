@@ -92,6 +92,7 @@ export const pinContentSchema = z
   .object({
     title: shortText,
     subtitle: optionalText,
+    pinHint: optionalText,
     pinLength: pinLength.default(4),
     showDemoPin: z.boolean().default(false),
     legacyDemoPin: pin.optional(),
@@ -136,6 +137,9 @@ export const cakeContentSchema = z
     recipientDisplayName: optionalText,
     birthDate: dateOnly,
     candleNumbers: z.string().trim().regex(/^\d{1,3}$/).optional(),
+    cakeId: z
+      .enum(["classic-pink", "chocolate", "vanilla", "rainbow", "red-velvet"])
+      .default("classic-pink"),
     tapInstruction: optionalText,
     blownMessage: optionalText,
     buttonLabel: optionalText,
@@ -322,7 +326,7 @@ export function parseSectionFromDatabase(input: {
       title: input.title,
       message: legacyText(rawContent, ["message", "body"], "A surprise awaits."),
       buttonLabel: legacyText(rawContent, ["buttonLabel", "ctaLabel"], "Begin"),
-      avatarLabel: "GiftStory avatar",
+      avatarLabel: "Gifted Tales avatar",
     };
 
     return {

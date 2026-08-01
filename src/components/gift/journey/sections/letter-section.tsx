@@ -52,7 +52,7 @@ export function LetterSection({
   }
 
   return (
-    <StageFrame aria-labelledby={`${section.id}-title`}>
+    <StageFrame atmosphere="letter" reducedMotion={reducedMotion} aria-labelledby={`${section.id}-title`}>
       <StageKicker>For your eyes</StageKicker>
       <StageTitle id={`${section.id}-title`} className="mt-3 sm:text-5xl">
         {section.content.title}
@@ -67,7 +67,7 @@ export function LetterSection({
           <button
             type="button"
             data-journey-no-swipe
-            className="group relative block h-48 w-full overflow-hidden rounded-xl bg-[#e7b971] text-left shadow-[0_28px_70px_rgba(0,0,0,0.45)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/70"
+            className="group relative block h-48 w-full overflow-hidden rounded-xl bg-[var(--parchment)] text-left shadow-[0_28px_70px_rgba(0,0,0,0.45)] transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--gold-light)]/70"
             onClick={() => setIsOpen(true)}
           >
             <span
@@ -88,7 +88,7 @@ export function LetterSection({
               {section.content.envelopeLabel ?? "Open the letter"}
             </span>
           </button>
-          <p className="mt-4 text-sm font-bold text-[#c99755]">
+          <p className="mt-4 text-sm font-bold text-[var(--muted-rose)]">
             Tap to open the note
           </p>
           <GoldButton
@@ -102,7 +102,7 @@ export function LetterSection({
         </motion.div>
       ) : (
         <motion.div
-          className="relative mx-auto mt-7 max-h-[58svh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#8b5a29]/80 bg-[#24080d]/88 p-6 text-left text-[#f8de9b] shadow-[0_28px_80px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.09)] sm:p-8"
+          className="relative mx-auto mt-7 max-h-[58svh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--glass-border)] bg-[linear-gradient(135deg,var(--parchment-light),var(--parchment))] p-6 text-left text-[#4b251d] shadow-[0_28px_80px_rgba(0,0,0,0.42),inset_0_1px_0_rgba(255,255,255,0.35)] sm:p-8"
           initial={reducedMotion ? false : { opacity: 0, y: 18, rotateX: -3 }}
           animate={{ opacity: 1, y: 0, rotateX: 0 }}
           transition={{ duration: 0.38, ease: "easeOut" }}
@@ -117,7 +117,7 @@ export function LetterSection({
           />
           <div className="relative font-serif">
             {section.content.salutation ? (
-              <p className="text-2xl italic text-[#ffe36d]">
+              <p className="text-2xl italic text-[#5a2a22]">
                 {section.content.salutation}
               </p>
             ) : null}
@@ -135,7 +135,7 @@ export function LetterSection({
                   </motion.p>
                 ))}
             </div>
-            <p className="mt-7 text-xl italic text-[#ffe36d]">
+            <p className="mt-7 text-xl italic text-[#5a2a22]">
               {section.content.signature}
             </p>
           </div>

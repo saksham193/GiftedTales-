@@ -1,8 +1,8 @@
-# GiftStory Agent Notes
+# Gifted Tales Agent Notes
 
 ## Current Milestone
 
-Milestone 4.5 - Real Database-Backed Draft Preview.
+Visual recovery pass - Layered 2.5D Gift Box and stable opening-scene sizing.
 
 ## Architecture
 
@@ -58,4 +58,34 @@ Use `.dev.vars` as the preferred local file for Cloudflare/OpenNext development.
 - Add new implemented section types through typed domain content, Zod parsing, and the section registry.
 - Unknown or future section types must render a graceful fallback.
 - Respect reduced-motion preferences, keyboard navigation, focus management, and touch navigation.
-- Avoid adding large animation, carousel, WebGL, or Three.js dependencies.
+- Avoid adding large animation, carousel, WebGL, or additional Three.js-adjacent dependencies for the opening sequence.
+
+## Cinematic Visual System Guidance
+
+- Midnight Rose is the primary polished recipient theme.
+- The Midnight Rose concept board is the visual source of truth for recipient scenes.
+- Do not ship full concept-board screens as static recipient pages. Project-owned approved opening artwork may be converted into isolated, optimized object layers when dynamic text and controls remain real DOM content.
+- Public gift and draft preview must share the same visual components.
+- Scenes must use shared design tokens, scene atmospheres, premium controls, and reduced-motion-aware motion.
+- No backend, RLS, storage, publish, or authentication behavior should be weakened for visual work.
+- Publishing remains disabled until Milestone 4.6.
+- Prioritize transform and opacity animation.
+- Do not introduce heavy 3D, WebGL, particle, carousel, or audio dependencies.
+- Opening-flow visual work must be checked in the visual lab before broad journey integration.
+- Approved project-owned opening artwork may be used only as optimized hero-object layers. Never replace the complete interactive page with a screenshot.
+- Production scenes and the visual lab must share the same view components.
+- The layered 2.5D gift box is the production default for public gifts, draft preview, and demo gifts.
+- The R3F/WebGL gift box is retained only as a visual-lab experiment for comparison.
+- Do not use external, unlicensed, downloaded, or hotlinked 3D models or textures.
+- Public gift, draft preview, demo gift, and visual lab must share the same layered gift-box view.
+- The layered gift box must keep its accessible DOM interaction and must never require WebGL.
+- Gift-box title, wishes, CTA, and accessibility content remain DOM text; only decorative object artwork is rasterized.
+- Do not copy reference-preview JavaScript, CSS, class names, assets, text, or implementation verbatim.
+- Gift-box WebGL is client-only, lazily loaded, and must not be the default production renderer.
+- Do not replace the existing DOM/image theme background with a WebGL background.
+- No backend, database, RLS, PIN, authentication, publication, or migration work belongs in this milestone.
+- Do not commit or push milestone work from this environment.
+- PIN security must remain server-side; never move PIN comparison or hashes into the browser.
+- Keep exactly one global music controller in normal recipient scenes.
+- Expanded soundtrack panels must stay closed by default outside explicitly opened/lab/future surfaces.
+- Do not start publication work in this milestone.

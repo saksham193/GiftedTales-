@@ -1,4 +1,10 @@
 import type { DraftMediaReference } from "@/lib/gifts/draft-schema";
+import { cakeFlavors } from "@/lib/gifts/design/cake-flavors";
+import {
+  giftThemeOptions,
+  getGiftTheme,
+} from "@/lib/gifts/design/theme-registry";
+import type { GiftThemeId } from "@/lib/gifts/design/theme-types";
 
 export const builderSteps = [
   {
@@ -84,108 +90,7 @@ export const builderSteps = [
   },
 ] as const;
 
-export const themeOptions = [
-  {
-    id: "classic",
-    icon: "🎇",
-    title: "Classic",
-    description: "The original warm gold and pink glow, with rising fireflies.",
-    accent: "#ff5fa2",
-    glow: "#ffd85a",
-    background:
-      "radial-gradient(circle at 50% 110%, rgba(91, 14, 18, 0.86), transparent 48%), linear-gradient(180deg, #050308 0%, #08030c 55%, #190407 100%)",
-  },
-  {
-    id: "galaxy",
-    icon: "🌌",
-    title: "Galaxy",
-    description: "Deep indigo night with soft drifting violet bokeh.",
-    accent: "#8b5cf6",
-    glow: "#b7a7ff",
-    background:
-      "radial-gradient(circle at 20% 12%, rgba(91, 90, 255, 0.36), transparent 30%), radial-gradient(circle at 70% 100%, rgba(88, 28, 135, 0.72), transparent 42%), #050310",
-  },
-  {
-    id: "emerald",
-    icon: "✨",
-    title: "Emerald",
-    description: "Cool teal night with calm twinkling stars.",
-    accent: "#34d399",
-    glow: "#9fffd3",
-    background:
-      "radial-gradient(circle at 50% 100%, rgba(20, 83, 45, 0.8), transparent 48%), linear-gradient(180deg, #030a0a 0%, #04120f 100%)",
-  },
-  {
-    id: "frost",
-    icon: "❄️",
-    title: "Frost",
-    description: "Icy blue and silver, with calm twinkling stars.",
-    accent: "#7dd3fc",
-    glow: "#e0f2fe",
-    background:
-      "radial-gradient(circle at 50% 112%, rgba(14, 116, 144, 0.58), transparent 48%), linear-gradient(180deg, #030711 0%, #07101c 100%)",
-  },
-  {
-    id: "midnight",
-    icon: "🌙",
-    title: "Midnight",
-    description: "Deep violet-black night with rising fireflies.",
-    accent: "#a78bfa",
-    glow: "#fef08a",
-    background:
-      "radial-gradient(circle at 50% 110%, rgba(60, 7, 83, 0.72), transparent 46%), linear-gradient(180deg, #030207 0%, #0b0614 100%)",
-  },
-  {
-    id: "party",
-    icon: "🎉",
-    title: "Party",
-    description: "Vibrant celebration with falling confetti streamers.",
-    accent: "#ec4899",
-    glow: "#facc15",
-    background:
-      "radial-gradient(circle at 70% 100%, rgba(236, 72, 153, 0.5), transparent 42%), linear-gradient(180deg, #07030d 0%, #17061d 100%)",
-  },
-  {
-    id: "floating-hearts",
-    icon: "💞",
-    title: "Floating Hearts",
-    description: "Romantic pink and red, with hearts drifting upward.",
-    accent: "#fb7185",
-    glow: "#fecdd3",
-    background:
-      "radial-gradient(circle at 50% 105%, rgba(127, 29, 29, 0.74), transparent 48%), linear-gradient(180deg, #08030a 0%, #1b0610 100%)",
-  },
-  {
-    id: "neon-hearts",
-    icon: "💖",
-    title: "Neon Hearts",
-    description: "Electric magenta and cyan glow, with neon hearts drifting up.",
-    accent: "#f0abfc",
-    glow: "#67e8f9",
-    background:
-      "radial-gradient(circle at 50% 100%, rgba(219, 39, 119, 0.42), transparent 42%), linear-gradient(180deg, #03020a 0%, #11021a 100%)",
-  },
-  {
-    id: "sparkle-hearts",
-    icon: "💖",
-    title: "Sparkle Hearts",
-    description: "Warm gold and rose, with heart-shaped sparkles.",
-    accent: "#fb7185",
-    glow: "#fde68a",
-    background:
-      "radial-gradient(circle at 20% 20%, rgba(251, 113, 133, 0.2), transparent 34%), radial-gradient(circle at 50% 105%, rgba(120, 53, 15, 0.55), transparent 48%), #050309",
-  },
-  {
-    id: "two-hearts",
-    icon: "💑",
-    title: "Two Hearts",
-    description: "Soft crimson, with paired hearts drifting together.",
-    accent: "#f472b6",
-    glow: "#ffd6e8",
-    background:
-      "radial-gradient(circle at 50% 100%, rgba(136, 19, 55, 0.62), transparent 46%), linear-gradient(180deg, #060208 0%, #19040c 100%)",
-  },
-] as const;
+export const themeOptions = giftThemeOptions;
 
 export const wrapOptions = [
   {
@@ -231,51 +136,11 @@ export const wrapOptions = [
 ] as const;
 
 export const cakeOptions = [
-  {
-    id: "classic-pink",
-    icon: "🎂",
-    title: "Classic Pink",
-    description: "The original strawberry frosting look.",
-    frosting: "#ff86bd",
-    base: "#f062a1",
-    text: "#c21768",
-  },
-  {
-    id: "chocolate",
-    icon: "🍫",
-    title: "Chocolate",
-    description: "Rich cocoa ganache tiers.",
-    frosting: "#7c3f22",
-    base: "#5a2b18",
-    text: "#f5d0a9",
-  },
-  {
-    id: "vanilla",
-    icon: "🧁",
-    title: "Vanilla Cream",
-    description: "Soft cream and white frosting.",
-    frosting: "#fff0c9",
-    base: "#f4c98b",
-    text: "#d97706",
-  },
-  {
-    id: "rainbow",
-    icon: "🌈",
-    title: "Rainbow Funfetti",
-    description: "Pastel tiers with colorful sprinkles.",
-    frosting: "#ffd2f1",
-    base: "#ffc0df",
-    text: "#db2777",
-  },
-  {
-    id: "red-velvet",
-    icon: "💗",
-    title: "Red Velvet",
-    description: "Deep red tiers with cream frosting.",
-    frosting: "#9f1239",
-    base: "#7f1024",
-    text: "#ffd4df",
-  },
+  { icon: "🎂", ...cakeFlavors["classic-pink"] },
+  { icon: "🍫", ...cakeFlavors.chocolate },
+  { icon: "🧁", ...cakeFlavors.vanilla },
+  { icon: "🌈", ...cakeFlavors.rainbow },
+  { icon: "💗", ...cakeFlavors["red-velvet"] },
 ] as const;
 
 export const audioOptions = [
@@ -316,7 +181,7 @@ export const gameOptions = [
   { id: "memory-match", label: "Memory Match", icon: "🎀" },
 ] as const;
 
-export type ThemeId = (typeof themeOptions)[number]["id"];
+export type ThemeId = GiftThemeId;
 export type WrapId = (typeof wrapOptions)[number]["id"];
 export type CakeId = (typeof cakeOptions)[number]["id"];
 export type AudioId = (typeof audioOptions)[number]["id"];
@@ -430,10 +295,8 @@ export const initialBuilderDraft: BuilderDraft = {
   letterSignOff: "Forever yours, with all my heart 💖",
 };
 
-export function getThemeOption(themeId: ThemeId) {
-  return (
-    themeOptions.find((theme) => theme.id === themeId) ?? themeOptions[0]
-  );
+export function getThemeOption(themeId?: string) {
+  return getGiftTheme(themeId);
 }
 
 export function getWrapOption(wrapId: WrapId) {

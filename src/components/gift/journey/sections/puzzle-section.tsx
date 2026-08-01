@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Shuffle, Sparkles } from "lucide-react";
+import { motion } from "motion/react";
 
 import type { GiftSectionComponentProps } from "@/components/gift/journey/journey-types";
 import { MemoryMatchGame } from "@/components/gift/journey/memory-match-game";
@@ -50,7 +51,7 @@ export function PuzzleSection({
 }: GiftSectionComponentProps<PuzzleGiftSection>) {
   if (section.content.gameType === "memory-match") {
     return (
-      <StageFrame aria-labelledby={`${section.id}-title`}>
+      <StageFrame atmosphere="game" reducedMotion={reducedMotion} aria-labelledby={`${section.id}-title`}>
         <div id={`${section.id}-title`} className="mx-auto w-full max-w-sm">
           <MemoryMatchGame
             title={section.content.title}
@@ -71,6 +72,7 @@ export function PuzzleSection({
     <SlidingPuzzleSection
       content={section.content}
       titleId={`${section.id}-title`}
+      reducedMotion={reducedMotion}
       onComplete={onComplete}
       onContinue={onContinue}
     />
@@ -80,11 +82,13 @@ export function PuzzleSection({
 function SlidingPuzzleSection({
   content,
   titleId,
+  reducedMotion,
   onComplete,
   onContinue,
 }: {
   content: SlidingPuzzleSectionContent;
   titleId: string;
+  reducedMotion: boolean;
 } & Pick<
   GiftSectionComponentProps<PuzzleGiftSection>,
   "onComplete" | "onContinue"
@@ -125,12 +129,12 @@ function SlidingPuzzleSection({
   }
 
   return (
-    <StageFrame aria-labelledby={titleId}>
+    <StageFrame atmosphere="game" reducedMotion={reducedMotion} aria-labelledby={titleId}>
       <StageTitle id={titleId} className="sm:text-5xl">
         {content.title}
       </StageTitle>
       <StageKicker className="mt-3">
-        {content.subtitle ?? "Solve to unlock a special message."}
+        {content.subtitle ?? "Solve the puzzle to see what's hidden!"}
       </StageKicker>
 
       <div className="mt-6 flex items-end justify-center gap-5">
@@ -152,24 +156,39 @@ function SlidingPuzzleSection({
         </div>
       </div>
 
-      <div
-        className="mt-5 grid aspect-square w-[min(82vw,22rem)] grid-cols-3 overflow-hidden rounded-xl border border-[#b98536]/55 bg-black shadow-[0_28px_70px_rgba(0,0,0,0.45)]"
-        data-journey-no-swipe
-      >
-        {tiles.map((tile, index) =>
-          tile === 0 ? (
-            <span key={`empty-${index}`} className="bg-black" />
-          ) : (
-            <button
-              key={tile}
-              type="button"
-              aria-label={`Move puzzle tile ${tile}`}
-              className="border border-black/80 bg-cover bg-no-repeat transition focus-visible:z-10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/75"
-              style={tileStyle(tile, content.imageUrl)}
-              onClick={() => moveTile(index)}
-            />
-          ),
-        )}
+      <div className="relative mt-5">
+        <div
+          className="grid aspect-square w-[min(82vw,22rem)] grid-cols-3 gap-1.5 rounded-[1.1rem] border border-[#d59a43]/45 bg-[#0c0710]/70 p-1.5 shadow-[0_28px_70px_rgba(0,0,0,0.5)]"
+          data-journey-no-swipe
+        >
+          {tiles.map((tile, index) =>
+            tile === 0 ? (
+              <span key={`empty-${index}`} className="rounded-[0.6rem] bg-black/40" />
+            ) : (
+              <motion.button
+                layout
+                key={tile}
+                type="button"
+                aria-label={`Move puzzle tile ${tile}`}
+                className="rounded-[0.6rem] border border-black/40 bg-cover bg-no-repeat shadow-[0_6px_14px_rgba(0,0,0,0.35)] transition focus-visible:z-10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ffd85a]/75"
+                style={tileStyle(tile, content.imageUrl)}
+                whileHover={reducedMotion ? undefined : { scale: 1.035, y: -2 }}
+                whileTap={reducedMotion ? undefined : { scale: 0.96 }}
+                transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                onClick={() => moveTile(index)}
+              />
+            ),
+          )}
+        </div>
+        {solved ? (
+          <motion.span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-[1.1rem]"
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1, boxShadow: "0 0 0 2px rgba(255,216,90,0.7), 0 0 50px rgba(255,216,90,0.4)" }}
+            transition={{ duration: 0.5 }}
+          />
+        ) : null}
       </div>
 
       <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
