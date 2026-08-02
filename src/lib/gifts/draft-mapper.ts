@@ -9,6 +9,7 @@ import type {
   DraftMediaReference,
   JourneyBuilderDraft,
 } from "@/lib/gifts/draft-schema";
+import { normalizeLetterParagraphs } from "@/lib/gifts/letter-content";
 import type { ImplementedGiftSectionType } from "@/types/gift";
 import type { Database, Json } from "@/types/database";
 
@@ -327,10 +328,7 @@ export function buildDraftSections(
       title: "A Letter Just For You",
       envelopeLabel: "Open the letter",
       salutation: draft.letterGreeting,
-      paragraphs: draft.letterBody
-        .split("\n")
-        .map((paragraph) => paragraph.trim())
-        .filter(Boolean),
+      paragraphs: normalizeLetterParagraphs(draft.letterBody),
       signature: draft.letterSignOff,
       showFullLetterLabel: "Show the full letter",
     },

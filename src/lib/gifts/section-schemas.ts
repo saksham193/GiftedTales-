@@ -17,6 +17,7 @@ import type {
   ScratchCardSectionContent,
   SurpriseRevealSectionContent,
 } from "@/types/gift";
+import { normalizeLetterParagraphs } from "@/lib/gifts/letter-content";
 
 export const implementedSectionTypes = [
   "opening",
@@ -567,9 +568,9 @@ export function parseSectionFromDatabase(input: {
       title: input.title,
       envelopeLabel: "Open the letter",
       salutation: "Dear friend,",
-      paragraphs: [
+      paragraphs: normalizeLetterParagraphs(
         legacyText(rawContent, ["body", "message"], "This letter is for you."),
-      ],
+      ),
       signature: "Your Best Friend",
       showFullLetterLabel: "Show the full letter",
     };

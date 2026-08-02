@@ -1,5 +1,5 @@
 const algorithm = "pbkdf2-sha256";
-const iterations = 210_000;
+const iterations = 100_000;
 const saltBytes = 16;
 const keyBits = 256;
 

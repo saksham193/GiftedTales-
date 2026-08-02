@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
-    "@opennextjs/cloudflare": "^1.19.9",
+    "@opennextjs/cloudflare": "^1.20.2",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",
     "@supabase/ssr": "^0.12.3",
